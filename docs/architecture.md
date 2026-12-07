@@ -1,0 +1,144 @@
+# ProteusVR architecture
+
+This document explains how ProteusVR integrates with the original game and where to look when modifying the implementation. For instructions to compile and run the mod, start with the [build guide](build.md).
+
+## Overview
+
+ProteusVR runs the original Steam game inside a 32-bit .NET Framework process on 64-bit Windows. It uses Harmony to intercept selected game functions and OpenVR to communicate with SteamVR. The original game remains responsible for simulation, world generation, gameplay and audio.
+
+| Original component | Responsibility |
+| --- | --- |
+| Proteus | Game state, world generation and gameplay |
+| Wuwei | SDL window, input polling and frame loop |
+| Tianxia | Camera and terrain rendering |
+| Tao | OpenGL bindings used by the legacy renderer |
+
+The game already contains an older stereoscopic drawing path. ProteusVR adapts its separation of simulation and rendering to modern headset tracking and stereo submission rather than replacing the game engine.
+
+## Launcher and runtime patching
+
+### Preparing the game
+
+The portable launcher finds the supported Steam installation and verifies its 783 original files against the stock manifest. It creates a separate `Game` directory alongside the launcher, leaving the Steam installation untouched.
+
+Preparation checks the mod payload and available disk space, uses a mutex to prevent concurrent setup, and verifies the staged copy before renaming it into place. A readiness marker allows a matching copy to be reused. Interrupted preparation can be recovered; an unrecognized `Game` directory is left in place for the user to move aside.
+
+- [`src/PortableInstall.cs`](../src/PortableInstall.cs) — verification, copying, recovery and reuse.
+- [`src/SteamLibraries.cs`](../src/SteamLibraries.cs) — Steam installation discovery.
+
+The prepared child runs beside the original managed executable and game assets. The VR and desktop versions share the normal `Documents\Proteus` settings and postcards.
+
+### Loading the game and extending its renderer
+
+[`src/Bootstrap.cs`](../src/Bootstrap.cs) loads the adjacent original executable and invokes its managed entry point on an STA thread. [`vr/GameVr.cs`](../vr/GameVr.cs) installs Harmony hooks before the game begins. The original game files remain read-only.
+
+The portable launcher is x86 **Large Address Aware (LAA)**. On 64-bit Windows, this allows a 32-bit process to address up to 4 GiB of virtual address space rather than the normal 2 GiB. High-resolution stereo buffers, multisampling and driver allocations can otherwise exhaust or fragment the available address space. Apply this flag to the mod host, not the original Steam executable. See the [LAA build tool](../tools/Copy-LargeAddressAware.ps1) and Microsoft's [Windows memory limits](https://learn.microsoft.com/en-us/windows/win32/memory/memory-limits-for-windows-releases).
+
+## Stereo, tracking and lifecycle
+
+### Rendering one frame
+
+The stock frame loop remains responsible for updating the simulation. Both eyes must render the same simulation state.
+
+```text
+Stock simulation / input / audio
+                |
+        Shared headset pose
+                |
+       +--------+--------+
+       |                 |
+    Left eye          Right eye
+    view + projection view + projection
+    offscreen target  offscreen target
+       |                 |
+       +--------+--------+
+                |
+        SteamVR submission
+                |
+        Desktop presentation
+```
+
+Each eye has its own view, asymmetric projection, viewport and offscreen target. The shared headset pose comes from OpenVR. Game and OpenGL state are restored around rendering and submission; the desktop mirror is presented once.
+
+Some stock drawing operations advance random-number state or modify camera and rendering caches. [`vr/RenderRandom.cs`](../vr/RenderRandom.cs) records and replays supported rendering randomness so the second eye does not advance simulation randomness. Preserve per-eye clipping, draw order, projection resets and state restoration when modifying hooks.
+
+Main components: [`openvr/VrSession.cs`](../openvr/VrSession.cs) for runtime pose and projection data, and [`vr/GameVr.cs`](../vr/GameVr.cs) for game integration and stereo rendering.
+
+### Head tracking and gamepad input
+
+The VR camera combines body yaw, a recentered standing-space origin, tracked headset rotation and translation, and the eye offsets. The gamepad controls locomotion and body rotation independently of the headset view. Stock input and interaction rules remain in place.
+
+Recentering establishes the current head position and horizontal heading as the new reference. Input is gated during menu transitions or loss of focus, with neutral input required before gameplay commands are rearmed.
+
+See [`vr/GameTracking.cs`](../vr/GameTracking.cs) and [`vr/VrControls.cs`](../vr/VrControls.cs).
+
+### Title, menus and scene transitions
+
+The headset title and menus reuse the stock user interface as a VR panel. Title, island generation, gameplay and return-to-title transitions manage panel placement, render-target allocation and compositor state.
+
+Graphics resources must be released before regeneration or context replacement. Tracking is then established for the next island. A startup deadline bounds a stalled OpenVR initialization.
+
+See [`vr/MenuPanel.cs`](../vr/MenuPanel.cs) and [`vr/StartupDeadline.cs`](../vr/StartupDeadline.cs).
+
+## Vegetation and capability fallbacks
+
+### Preserving the game's visual style
+
+The production renderer retains the stock vegetation atlas, animation and draw ordering. Adaptive canopy orientation preserves each foliage clump's pivot and close-range coverage, then gradually aligns the clumps toward a shared tree bearing at greater distances. This improves stereo appearance while reducing repeated orientation work.
+
+The sharp vegetation path improves the stability of alpha-tested sprite edges without replacing the original art. Some seasonal leaves and blossom marks are instead painted into the ground texture. They still use nearest-filtered terrain sampling and may shimmer as the view moves. Improving those textures is a separate problem from stabilizing vegetation sprite coverage.
+
+See [`vr/AdaptiveCanopy.cs`](../vr/AdaptiveCanopy.cs) and [`vr/VegetationSampling.cs`](../vr/VegetationSampling.cs).
+
+### CPU rendering optimizations
+
+| Technique | Purpose |
+| --- | --- |
+| Vegetation tile catalogue | Skip empty vegetation dispatch while preserving stock tile and object order |
+| Packed tile batch replay | Reuse eligible first-eye geometry for the second eye, retaining its independent projection |
+| Fast billboards | Reuse prepared billboard geometry inputs |
+| Current body yaw | Align drawing with the latest simulation turn |
+
+Mixed or invalidated data falls back to the existing rendering path. Preserve stock batch-capacity flushes as well as explicit flushes when changing or comparing ordered geometry.
+
+See [`vr/VegetationTileCatalog.cs`](../vr/VegetationTileCatalog.cs), [`vr/PackedTileBatches.cs`](../vr/PackedTileBatches.cs) and [`vr/GameVr.cs`](../vr/GameVr.cs).
+
+### Production defaults and graphics compatibility
+
+The portable release starts at the headset title, uses SteamVR's recommended eye dimensions at application scale `1.0`, and requests four-sample eye targets. Relaunch after changing SteamVR resolution, because the recommendation is read during initialization.
+
+| Available capability | Rendering path |
+| --- | --- |
+| Four-sample targets and compatible OpenGL 4.4 context with persistent coherent buffer storage | Sharp vegetation rendering with streamed geometry |
+| Multisampled targets available, sharp path unavailable | Multisampled targets with stock vegetation sampling |
+| Multisample allocation fails | Retry single-sample targets at the same eye dimensions |
+| Streaming region is busy | Fall back to client-array submission |
+
+These are capability-based fallbacks, not user-facing quality presets. The development launcher has different defaults; use the portable package to check the release profile.
+
+See [`vr/MultisampleEyes.cs`](../vr/MultisampleEyes.cs) and [`vr/StreamingBatches.cs`](../vr/StreamingBatches.cs).
+
+## Isolated test copy
+
+Development builds and tests use a private copy of the supported game under `local/test/Proteus/`. Follow the [test-copy and development deployment instructions](build.md#develop-and-test). Do not write into the original Steam installation or distribute copied game assets.
+
+## Regression tests
+
+The [build guide's test section](build.md#5-optional-regression-tests) provides the commands for Harmony, bootstrap, audio and VR fixtures. The [release guide](release.md#release-verification) covers the packaged launcher and archive checks.
+
+Renderer fixtures exercise full-size stereo targets and fallbacks with a stand-in compositor. Live headset testing separately validates runtime initialization, stereo presentation, pacing and comfort. Run tests serially because they share local build outputs.
+
+## Developer diagnostics and performance
+
+Use the [OpenVR probe](openvr.md#standalone-probe) to separate runtime startup or submission issues from the game hooks. For integrated diagnostics, use the isolated LAA development deployment described in the build guide.
+
+[`tools/Measure-VrPerformance.ps1`](../tools/Measure-VrPerformance.ps1) launches a profiling-enabled development build and records binary hashes, requested and effective settings, and timing results under `local/`. With SteamVR running, press **Insert** during focused island gameplay to capture a 20-second window.
+
+When comparing implementations:
+
+- Match the island, viewpoint, route, eye dimensions and effective graphics path.
+- Inspect active CPU execution, elapsed stage timings, GPU timings and compositor counters separately.
+- Compare frame-time tails as well as averages. Pose waiting is not the same as active CPU workload.
+- Keep stand-in fixture measurements distinct from live headset performance.
+
+Automated launches should use `--mute` or an appropriate process-scoped silent SDL audio driver. Keep logs local and redact identifying paths or account details before sharing them.

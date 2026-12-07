@@ -1,0 +1,14 @@
+/local/
+/.idea/
+/.vs/
+**/bin/
+**/obj/
+/artifacts/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.obj
+*.user
+*.suo
+*.iml
