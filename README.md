@@ -5,7 +5,7 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 ## Features
 
 - Stereoscopic VR rendering with positional and rotational head tracking.
-- Gamepad controls with independent head movement.
+- Mouse and keyboard or gamepad controls with independent head movement.
 - VR-compatible menus and headset recentering.
 - VR-specific visual and performance improvements.
 - Automatic first-run game preparation.
@@ -17,7 +17,6 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 - 64-bit Windows 11.
 - .NET Framework 4.8 or 4.8.1.
 - A SteamVR-compatible headset.
-- A gamepad.
 - A VR-capable PC.
 
 ## Installation
@@ -35,20 +34,18 @@ No compilation or additional mod manager is required.
 
 ## Controls
 
-ProteusVR is designed for gamepad-based gameplay. VR motion controllers are not currently supported.
+Play with mouse and keyboard or a compatible gamepad. VR motion controllers are not currently supported. Keep the game window focused.
 
-The following controls use Xbox-style button names:
+| Action | Mouse and keyboard (defaults) | Gamepad (Xbox-style names) |
+| --- | --- | --- |
+| Move | W/A/S/D. Hold left mouse button to move forward or right mouse button to move backward. | Left stick |
+| Turn | Move the mouse | Right stick |
+| Interact | Space | A |
+| Open or close the in-game menu | F1 | Menu / Start |
+| Select a menu item | Point and left-click | Point with the left stick, then press A |
+| Recenter headset view | F3 | Hold L3 + R3 for about 0.65 seconds |
 
-| Input | Action |
-| --- | --- |
-| Left stick | Move |
-| Right stick | Turn |
-| A | Interact / Select |
-| Menu / Start | Open menu |
-| Hold L3 + R3 | Recenter headset view |
-| F3 (keyboard) | Recenter headset view |
-
-To recenter while on the island, look straight ahead and hold both thumbstick buttons until the view resets (approximately 0.65 seconds). Alternatively, press **F3** with the game window focused.
+To recenter, look straight ahead while on the island. The game's options include mouse look and alternate keyboard movement and turning layouts.
 
 ## Compatibility and Known Issues
 
