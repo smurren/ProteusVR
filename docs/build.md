@@ -150,6 +150,18 @@ The development launcher starts in flat mode unless `--vr` is supplied. In VR it
 
 To iterate on source changes, quit the game, run `Deploy-VrLaa.ps1` again from the repository root, and relaunch. Dependency preparation and copying the original game need not be repeated unless those inputs change.
 
+#### Diagnose a gamepad
+
+Use an isolated copy of the supported game. With the game closed and only the test controller connected, check both sticks and a button in Windows' `joy.cpl` test panel. Close the panel, then run the probe from the repository root.
+
+```powershell
+.\tools\Test-Controller.ps1 -GameDirectory .\local\test\Proteus -Seconds 45
+```
+
+Start with the sticks centered. Move each stick separately, including partial travel, then press the face, menu, D-pad and stick buttons one at a time. The console reports the SDL device name, GUID, raw inputs, mapping and Wuwei slot. Compare the raw lines with `Player One`, the state stock Proteus samples before its gameplay and VR focus handling. Keep the device summary and representative input lines for the report.
+
+The probe builds locally against the verified x86 SDL and Wuwei binaries. It copies the game's `MonoGameJoystick.cfg` into an ignored probe folder if present. Otherwise Wuwei generates its defaults there. To investigate possible translation, repeat with `-DirectInputOnly` to disable SDL's XInput path for that probe process. A translated device can still appear through another path, so compare the device list, GUIDs and mappings. To try a measured SDL 2.0.1 mapping, pass one GUID-based row using `-Mapping`. The override applies to the probe session.
+
 ## 5. Optional regression tests
 
 The following tests are useful when making code changes. They are not required merely to play a locally built package. Prepare the dependencies and isolated test copy first, and run the scripts serially because they share build output.
