@@ -10,12 +10,15 @@ using System.Threading;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using SDL2;
+using SdlAxis = SDL2.SDL.SDL_GameControllerAxis;
+using SdlBindType = SDL2.SDL.SDL_GameControllerBindType;
 
 internal static class ControllerProbe
 {
     private const string MappingHint = "SDL_GAMECONTROLLERCONFIG";
     private const string XInputHint = "SDL_XINPUT_ENABLED";
     private const BindingFlags StockFields = BindingFlags.NonPublic | BindingFlags.Static;
+    private static readonly string[] SdlAxisNames = { "leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger" };
     private static readonly Buttons[] PhysicalButtons = {
         Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.Start, Buttons.Back,
         Buttons.LeftShoulder, Buttons.RightShoulder, Buttons.LeftStick, Buttons.RightStick,
@@ -184,8 +187,7 @@ internal static class ControllerProbe
                 instance, device.Axes, device.Buttons, device.Hats,
                 slots.TryGetValue(instance, out slot) ? ((PlayerIndex)slot).ToString() : "none");
             if (mapped == true)
-                Console.WriteLine("    Mapping: " + ReadMetadata(index, "SDL_GameControllerMapping",
-                    () => ReadMapping(index), "unavailable"));
+                ReportMapping(index);
         }
     }
 
@@ -210,20 +212,48 @@ internal static class ControllerProbe
         return Encoding.ASCII.GetString(buffer, 0, 32);
     }
 
-    private static string ReadMapping(int index)
+    private static void ReportMapping(int index)
     {
-        IntPtr controller = SDL.SDL_GameControllerOpen(index);
+        IntPtr controller = ReadMetadata(index, "SDL_GameControllerOpen",
+            () => SDL.SDL_GameControllerOpen(index), IntPtr.Zero);
         if (controller == IntPtr.Zero)
-            return "unavailable (SDL_GameControllerOpen: " + SDL.SDL_GetError() + ")";
+        {
+            Console.WriteLine("    Mapping: unavailable (SDL_GameControllerOpen: " + SDL.SDL_GetError() + ")");
+            return;
+        }
         try
         {
-            IntPtr mapping = SDL_GameControllerMapping(controller);
-            if (mapping == IntPtr.Zero)
-                return "unavailable (SDL_GameControllerMapping: " + SDL.SDL_GetError() + ")";
-            try { return ReadUtf8(mapping); }
-            finally { SDL_free(mapping); }
+            Console.WriteLine("    Mapping: " + ReadMetadata(index, "SDL_GameControllerMapping",
+                () => ReadMapping(controller), "unavailable"));
+            Console.WriteLine("    SDL axis bindings: " + ReadMetadata(index, "SDL_GameControllerGetBindForAxis",
+                () => DescribeAxisBindings(controller), "unavailable"));
         }
         finally { SDL.SDL_GameControllerClose(controller); }
+    }
+
+    private static string ReadMapping(IntPtr controller)
+    {
+        IntPtr mapping = SDL_GameControllerMapping(controller);
+        if (mapping == IntPtr.Zero)
+            return "unavailable (SDL_GameControllerMapping: " + SDL.SDL_GetError() + ")";
+        try { return ReadUtf8(mapping); }
+        finally { SDL_free(mapping); }
+    }
+
+    private static string DescribeAxisBindings(IntPtr controller)
+    {
+        var bindings = new string[SdlAxisNames.Length];
+        for (int i = 0; i < bindings.Length; i++)
+        {
+            var binding = SDL.SDL_GameControllerGetBindForAxis(controller, (SdlAxis)i);
+            string source = "unbound";
+            if (binding.bindType == SdlBindType.SDL_CONTROLLER_BINDTYPE_AXIS)
+                source = "a" + binding.axis;
+            else if (binding.bindType == SdlBindType.SDL_CONTROLLER_BINDTYPE_BUTTON)
+                source = "b" + binding.button;
+            bindings[i] = SdlAxisNames[i] + ":" + source;
+        }
+        return string.Join(",", bindings);
     }
 
     private static string ReadUtf8(IntPtr pointer)
