@@ -64,6 +64,8 @@ internal static class ControllerProbe
             SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
             if (directInputOnly)
                 SetHint(XInputHint, "0");
+            if (args.Length > 2 && args[2] == "Catalog")
+                ControllerMappings.Configure(AppDomain.CurrentDomain.BaseDirectory, "ControllerProbe.log");
             Console.WriteLine("SDL XInput hint: {0} | mapping hint {1}",
                 SDL.SDL_GetHint(XInputHint) ?? "default", string.IsNullOrEmpty(SDL.SDL_GetHint(MappingHint)) ? "absent" : "set");
             try { Run(seconds); }

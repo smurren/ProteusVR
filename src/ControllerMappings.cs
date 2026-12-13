@@ -10,7 +10,11 @@ internal static class ControllerMappings
 
     // Add exact device GUIDs here after verifying the physical controls with the bundled SDL.
     private static readonly string[] VerifiedMappings = {
-        "4c05cc09000000000000504944564944,Sony DualShock 4 USB," +
+        "4c05cc09000000000000504944564944,Sony DualShock 4," +
+        "a:b1,b:b2,x:b0,y:b3,leftshoulder:b4,rightshoulder:b5,back:b8,start:b9," +
+        "leftstick:b10,rightstick:b11,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8," +
+        "leftx:a0,lefty:a1,rightx:a2,righty:a5,lefttrigger:a3,righttrigger:a4,",
+        "4c05e60c000000000000504944564944,Sony DualSense," +
         "a:b1,b:b2,x:b0,y:b3,leftshoulder:b4,rightshoulder:b5,back:b8,start:b9," +
         "leftstick:b10,rightstick:b11,dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8," +
         "leftx:a0,lefty:a1,rightx:a2,righty:a5,lefttrigger:a3,righttrigger:a4,"

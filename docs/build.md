@@ -162,6 +162,40 @@ Start with the sticks centered. Move each stick separately, including partial tr
 
 The probe builds locally against the verified x86 SDL and Wuwei binaries. It copies the game's `MonoGameJoystick.cfg` into an ignored probe folder if present. Otherwise Wuwei generates its defaults there. To investigate possible translation, repeat with `-DirectInputOnly` to disable SDL's XInput path for that probe process. A translated device can still appear through another path, so compare the device list, GUIDs and mappings. To try a measured SDL 2.0.1 mapping, pass one GUID-based row using `-Mapping`. The override applies to the probe session.
 
+##### Compare Bluetooth and USB input
+
+The tested DualShock 4 (`4c05cc09000000000000504944564944`) and DualSense (`4c05e60c000000000000504944564944`) each reported the same SDL GUID and required input bindings over USB and Bluetooth. The catalog has one row per GUID.
+
+Native VR acceptance on the production-equivalent portable build passed for both tested controllers over USB and Bluetooth and for the Xbox Elite Series 2. The maintainer verified title and island gameplay, recentering, reconnects, multiple-controller handling, focus recovery, clean exit, and production visual quality and performance. SteamVR handles dashboard navigation separately through its own controller support and bindings.
+
+With the game closed, disconnect the USB cable and connect only the Bluetooth controller under test. Run one capture per controller. Use `dualshock4` or `dualsense` for `$model` and substitute your isolated game folder if needed.
+
+```powershell
+$model = 'dualshock4'
+$capture = ".\local\$model-bt-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
+.\tools\Test-Controller.ps1 -GameDirectory .\local\test\Proteus -UseCatalog -Seconds 75 2>&1 | Tee-Object -FilePath $capture
+```
+
+Start at rest. Move left stick up and right separately, then right stick up and right. Sweep L2 and R2 separately. Press and release Cross, Circle, Square, Triangle, L1, R1, Share or Create, Options, L3, R3, then D-pad up, right, down and left. Pause at neutral between controls. Label any deviations from this order in the report.
+
+Record the device name, exact GUID, axis/button/hat counts, and resolved SDL bindings when present. `Raw` shows the underlying inputs even when SDL recognizes a catalog row, and `Player One` shows the corresponding Wuwei state. Compare raw indices and ranges with the USB capture before reusing bindings. If Bluetooth presents a different GUID or layout, derive a row from those measured inputs and try it with `-UseCatalog -Mapping $row`. In that follow-up, capture neutral, changed or ambiguous controls, and any affected trigger or button interaction. Keep captures under `local/`.
+
+##### Use a custom mapping with the portable launcher
+
+From your extracted portable folder, put verified SDL 2.0.1 mapping rows in a text file, one `GUID,name,bindings` row per line. Use the exact GUID and raw indices shown by the probe. A community database row is a starting point when the GUID matches. Confirm its bindings with the bundled probe because newer SDL databases may use different GUIDs, metadata, or syntax.
+
+```powershell
+$rows = Get-Content -LiteralPath .\controller-mappings.txt -ErrorAction Stop
+$previousMapping = $env:SDL_GAMECONTROLLERCONFIG
+try {
+    $env:SDL_GAMECONTROLLERCONFIG = $rows -join "`n"
+    & .\ProteusVR.exe
+}
+finally { $env:SDL_GAMECONTROLLERCONFIG = $previousMapping }
+```
+
+The launcher passes these rows to SDL after the built-in catalog, so valid later rows for the same GUID take precedence. SDL parses the rows. A row it rejects leaves the existing mapping available, while a syntactically accepted row can still bind the wrong inputs. Use `-UseCatalog -Mapping $row` to check recognition, the effective row, and the resulting inputs before gameplay. This procedure uses the launch environment and works with the precompiled portable build.
+
 ## 5. Optional regression tests
 
 The following tests are useful when making code changes. They are not required merely to play a locally built package. Prepare the dependencies and isolated test copy first, and run the scripts serially because they share build output.
@@ -170,6 +204,7 @@ The following tests are useful when making code changes. They are not required m
 .\tests\harmony-smoke.ps1 -HarmonyPath .\local\deps\Harmony\Lib.Harmony\bin\Release\net48\0Harmony.dll
 .\tests\smoke.ps1 -LargeAddressAware
 .\tests\audio-smoke.ps1 -LargeAddressAware
+.\tests\controller-mappings.ps1
 .\tests\vr-smoke.ps1 -LargeAddressAware -FullSizeGl -MultisampleGl
 ```
 
@@ -178,6 +213,7 @@ The following tests are useful when making code changes. They are not required m
 | Harmony smoke | 32-bit managed patch, invocation and unpatch |
 | Bootstrap smoke | Launcher, arguments, LAA, mute and synthetic render hook |
 | Audio smoke | Stock SDL mixer behavior using silent disk and dummy drivers |
+| Controller mappings | Bundled x86 SDL registration, user override precedence and stock mapping behavior |
 | VR smoke | Tracking, input, lifecycle, full-size stereo targets, multisampling and fallbacks |
 
 The renderer tests require a working desktop OpenGL context and use a stand-in compositor. They are not a substitute for live headset testing. For changes to the portable ZIP, see the additional [release tests](release.md#release-verification).

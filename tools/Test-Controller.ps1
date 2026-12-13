@@ -2,7 +2,8 @@ param(
     [string] $GameDirectory = (Join-Path $PSScriptRoot '..\local\test\Proteus'),
     [ValidateRange(1, 180)] [int] $Seconds = 45,
     [switch] $DirectInputOnly,
-    [string] $Mapping
+    [string] $Mapping,
+    [switch] $UseCatalog
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,7 +44,8 @@ $exe = Join-Path $fixture 'ControllerProbe.exe'
 $compilerArgs = @(
     '/nologo', '/noconfig', '/warnaserror', '/optimize+', '/platform:x86', "/out:$exe",
     '/r:System.dll', '/r:System.Core.dll', "/r:$(Join-Path $fixture 'Wuwei.dll')",
-    "/r:$(Join-Path $fixture 'SDL2-CS.dll')", (Join-Path $PSScriptRoot 'ControllerProbe.cs')
+    "/r:$(Join-Path $fixture 'SDL2-CS.dll')", (Join-Path $PSScriptRoot 'ControllerProbe.cs'),
+    (Join-Path $root 'src\ControllerMappings.cs')
 )
 & $compiler @compilerArgs
 if ($LASTEXITCODE -ne 0) { throw "Controller probe compilation failed ($LASTEXITCODE)." }
@@ -55,7 +57,8 @@ try {
         $env:SDL_GAMECONTROLLERCONFIG = $Mapping
     }
     $backend = if ($DirectInputOnly) { 'DirectInputOnly' } else { 'Default' }
-    & $exe $Seconds $backend
+    if ($UseCatalog) { & $exe $Seconds $backend 'Catalog' }
+    else { & $exe $Seconds $backend }
     if ($LASTEXITCODE -ne 0) { throw "Controller probe failed ($LASTEXITCODE)." }
 } finally {
     $env:SDL_GAMECONTROLLERCONFIG = $previousMapping
