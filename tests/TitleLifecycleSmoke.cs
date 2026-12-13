@@ -230,6 +230,7 @@ namespace ProteusVR
                     try
                     {
                         Call(game, "BeginWorldGeneration", world);
+                        Require(Get<bool>(session, "loading"), "generation suspends controller sampling");
                         Require(workerEntered.WaitOne(3000) && workerSawSuspension,
                             "original worker starts after title suspension and target release");
                         Require(clears == previousClears + 1, "clear last submitted title frame before generation");
@@ -273,6 +274,7 @@ namespace ProteusVR
             {
                 Controls.FilterPad(Pad(Buttons.Start), true);
                 SwitchTo(island);
+                Require(!Get<bool>(session, "loading"), "island resumes sampling");
                 Require(!Controls.FilterPad(Pad(Buttons.Start), true).IsConnected &&
                     Controls.FilterPad(Pad(0), true).IsConnected, "gameplay requires release after loading");
                 int before = eyeSubmissions;
@@ -293,6 +295,21 @@ namespace ProteusVR
                     island.Render();
                     Call(game, "PostRender");
                     Require(handoffs == previousHandoffs, "unfocused gameplay keeps its normal compositor path");
+                    Set(session, "inputAllowed", true);
+                    var neutral = new MotionSample { Active = 255 };
+                    var pressed = new MotionSample { Active = 255, Recenter = true };
+                    Controls.Sample(Pad(0), neutral, true, true);
+                    Controls.Sample(Pad(0), pressed, true, true);
+                    head.m3 += 0.15f;
+                    island.Render();
+                    Call(game, "PostRender");
+                    Vector3 reference = RigidPose.FromOpenVr(head).Position;
+                    Close(Tracking.ReferencePosition, reference, "motion action uses full island recenter");
+                    Controls.Sample(Pad(0), pressed, true, true);
+                    head.m3 += 0.15f;
+                    island.Render();
+                    Call(game, "PostRender");
+                    Close(Tracking.ReferencePosition, reference, "held motion recenter does not follow the head");
                 }
             }
 

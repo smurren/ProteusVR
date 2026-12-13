@@ -31,6 +31,10 @@ foreach ($file in 'ProteusVR.exe', 'ProteusVR.Mod.dll', 'ProteusVR.VR.dll', '0Ha
     Copy-Item -LiteralPath $path -Destination $fixture
 }
 $assembly = Join-Path $fixture 'ProteusVR.VR.dll'
+$inputRoot = if ($PreparedReleaseGame) { $game } else { $build }
+foreach ($file in (& (Join-Path $root 'tools\Get-MotionFiles.ps1') -Directory $inputRoot)) {
+    Copy-Item -LiteralPath (Join-Path $inputRoot $file) -Destination $fixture
+}
 if ([Reflection.AssemblyName]::GetAssemblyName($assembly).ProcessorArchitecture -ne 'X86') {
     throw 'The VR assembly must target x86.'
 }
@@ -45,7 +49,8 @@ if ($LargeAddressAware) {
 & $compiler /nologo /noconfig /warnaserror /optimize+ /platform:x86 "/out:$compilerOutput" @references `
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Numerics.dll "/r:$assembly" "/r:$(Join-Path $fixture '0Harmony.dll')" `
     (Join-Path $root 'openvr\Desktop.cs') (Join-Path $PSScriptRoot 'VrSmoke.cs') (Join-Path $PSScriptRoot 'HerbSmoke.cs') `
-    (Join-Path $PSScriptRoot 'TitleLifecycleSmoke.cs') (Join-Path $PSScriptRoot 'CloudSmoke.cs')
+    (Join-Path $PSScriptRoot 'TitleLifecycleSmoke.cs') (Join-Path $PSScriptRoot 'CloudSmoke.cs') `
+    (Join-Path $PSScriptRoot 'MotionSmoke.cs')
 if ($LASTEXITCODE -ne 0) { throw "VR fixture compilation failed ($LASTEXITCODE)." }
 if ($LargeAddressAware) {
     & (Join-Path $root 'tools\Copy-LargeAddressAware.ps1') -Source $compilerOutput -Destination $exe

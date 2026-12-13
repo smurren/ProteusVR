@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -21,6 +22,12 @@ internal static class PortableInstall
     private static readonly string[] RuntimeFiles = {
         "ProteusVR.exe", "ProteusVR.Mod.dll", "ProteusVR.VR.dll", "0Harmony.dll", "openvr_api.dll", "LICENSE-OpenVR.txt"
     };
+    private static readonly string[] MotionFiles = {
+        "actions.json", "bindings_playstation_vr2_sense.json", "bindings_oculus_touch.json", "bindings_frame_controller.json",
+        "bindings_knuckles.json", "bindings_vive_controller.json", "bindings_vive_cosmos_controller.json",
+        "bindings_holographic_controller.json", "bindings_pico_controller.json", "bindings_vive_focus3_controller.json"
+    };
+    internal static bool MotionAvailable { get; private set; }
     private static readonly string[] AcceptedSwitches = {
         "PROTEUSVR_SHARP_VEGETATION", "PROTEUSVR_REUSE_PACKED_TILE_BATCHES", "PROTEUSVR_CURRENT_BODY_YAW",
         "PROTEUSVR_FAST_TILE_BILLBOARDS", "PROTEUSVR_VEGETATION_TILE_CATALOG"
@@ -47,6 +54,7 @@ internal static class PortableInstall
 
     internal static void ReportSettings()
     {
+        Console.WriteLine("SteamVR motion payload verified=" + MotionAvailable);
         Console.WriteLine("PROTEUSVR_MSAA=" + Environment.GetEnvironmentVariable("PROTEUSVR_MSAA"));
         foreach (string name in AcceptedSwitches)
             Console.WriteLine(name + "=" + Environment.GetEnvironmentVariable(name));
@@ -78,6 +86,14 @@ internal static class PortableInstall
             var stock = ReadStockManifest();
             var runtime = ReadPackageManifest(root);
             string stamp = BuildStamp(runtime);
+            // Keep the release stamp independent of optional input availability.
+            // Never copy unverified defaults or pass a damaged set to SteamVR.
+            string problem = CheckMotion(runtime, root, PlainPathExists(target) ? target : null);
+            if (problem != null)
+            {
+                Log("SteamVR motion input unavailable. Extract a fresh ZIP. " + problem);
+                runtime.RemoveAll(file => Array.IndexOf(MotionFiles, file.Name) >= 0);
+            }
             foreach (ExpectedFile file in runtime) file.Verify(root);
 
             if (PlainPathExists(target))
@@ -130,7 +146,9 @@ internal static class PortableInstall
         var run = new InstallLock(root, "game", "ProteusVR is already running from this folder. Close it before launching again.");
         try
         {
-            RequireReady(game, BuildStamp(ReadPackageManifest(root)));
+            var runtime = ReadPackageManifest(root);
+            RequireReady(game, BuildStamp(runtime));
+            MotionAvailable = CheckMotion(runtime, root, game) == null;
             ReadStockManifest().Find(file => file.Name == "Proteus.exe").Verify(game);
             if (reportOnly) return run;
             // Unlink old logs inside the private directory before the renderer creates them again.
@@ -311,7 +329,7 @@ internal static class PortableInstall
         {
             List<ExpectedFile> entries = ReadManifest(reader);
             var runtime = new List<ExpectedFile>();
-            foreach (string name in RuntimeFiles)
+            foreach (string name in RuntimeFiles.Concat(MotionFiles))
             {
                 ExpectedFile file = entries.Find(entry => entry.Name == name);
                 if (file == null) throw new IOException("Re-extract the ZIP. Missing package checksum for " + name);
@@ -319,6 +337,22 @@ internal static class PortableInstall
             }
             return runtime;
         }
+    }
+
+    private static string CheckMotion(List<ExpectedFile> runtime, string root, string game)
+    {
+        try
+        {
+            foreach (ExpectedFile file in runtime)
+            {
+                if (Array.IndexOf(MotionFiles, file.Name) < 0) continue;
+                file.Verify(root);
+                if (game != null) file.Verify(game);
+            }
+            return null;
+        }
+        catch (IOException error) { return error.Message; }
+        catch (UnauthorizedAccessException error) { return error.Message; }
     }
 
     private static List<ExpectedFile> ReadManifest(TextReader reader)

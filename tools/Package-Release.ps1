@@ -131,6 +131,8 @@ $manifestFile = Join-Path $payload 'supported-proteus.sha256'
 & (Join-Path $root 'build.ps1') -VR -LargeAddressAware -PortableManifest $manifestFile -OutputDirectory $build -GameReferenceDirectory $stock | Out-Host
 
 $runtime = @('ProteusVR.exe', 'ProteusVR.Mod.dll', 'ProteusVR.VR.dll', '0Harmony.dll', 'openvr_api.dll', 'LICENSE-OpenVR.txt')
+$motionFiles = @(& (Join-Path $PSScriptRoot 'Get-MotionFiles.ps1'))
+$runtime += $motionFiles
 foreach ($file in $runtime) {
     $inputFile = if ($file -eq 'ProteusVR.exe') { Join-Path $build 'laa\ProteusVR.exe' } else { Join-Path $build $file }
     Copy-Item -LiteralPath $inputFile -Destination $payload
@@ -182,6 +184,8 @@ $inputs = @('build.ps1', 'build-openvr.ps1', 'tools/Package-Release.ps1', 'tools
 if ($hasProjectLicense) { $inputs += 'LICENSE' }
 $inputs += @(Get-ChildItem -LiteralPath (Join-Path $root 'src'), (Join-Path $root 'vr'), (Join-Path $root 'openvr') -Filter '*.cs' |
     ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') })
+$inputs += 'tools/Get-MotionFiles.ps1'
+$inputs += @($motionFiles | ForEach-Object { "input/$_" })
 $inputHashes = [ordered]@{}
 foreach ($file in $inputs | Sort-Object) { $inputHashes[$file] = (Get-FileHash -LiteralPath (Join-Path $root $file)).Hash }
 $provenance = [ordered]@{

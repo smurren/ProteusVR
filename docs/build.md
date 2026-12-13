@@ -13,7 +13,7 @@ If you only want to play, use the precompiled Windows ZIP from the [Releases pag
 | Windows PowerShell and `curl.exe` | Run the build and dependency scripts |
 | .NET Framework 4.8 or 4.8.1 | Compile and run the 32-bit game host |
 | Proteus installed through Steam (build `26897856`) | Supply the original game and local assembly references |
-| SteamVR, a compatible headset and a gamepad | Play and test the mod in VR |
+| SteamVR, a compatible headset and keyboard/mouse, a gamepad or motion controllers | Play and test the mod in VR |
 
 The ProteusVR build uses the Windows x86 .NET Framework C# compiler. Check that it is present:
 
@@ -205,6 +205,7 @@ The following tests are useful when making code changes. They are not required m
 .\tests\smoke.ps1 -LargeAddressAware
 .\tests\audio-smoke.ps1 -LargeAddressAware
 .\tests\controller-mappings.ps1
+.\tests\motion-bindings.ps1
 .\tests\vr-smoke.ps1 -LargeAddressAware -FullSizeGl -MultisampleGl
 ```
 
@@ -214,7 +215,10 @@ The following tests are useful when making code changes. They are not required m
 | Bootstrap smoke | Launcher, arguments, LAA, mute and synthetic render hook |
 | Audio smoke | Stock SDL mixer behavior using silent disk and dummy drivers |
 | Controller mappings | Bundled x86 SDL registration, user override precedence and stock mapping behavior |
+| Motion bindings | Action names, localization, source modes, output types and full coverage for each default |
 | VR smoke | Tracking, input, lifecycle, full-size stereo targets, multisampling and fallbacks |
+
+Add `-InstalledProfiles` to the motion bindings test to compare defaults with local SteamVR driver profiles, SteamVR Home and Sony's PC driver. This optional read-only check requires all those reference files. See [motion input](motion-input.md) for physical acceptance and driver differences.
 
 The renderer tests require a working desktop OpenGL context and use a stand-in compositor. They are not a substitute for live headset testing. For changes to the portable ZIP, see the additional [release tests](release.md#release-verification).
 

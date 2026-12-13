@@ -53,7 +53,7 @@ if ($VR) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing private build reference $file." }
         "/reference:$file"
     })
-    $shared = @('EyeTargets.cs', 'NativeModule.cs', 'OpenGlSubmission.cs', 'ProcessAddressSpace.cs', 'ProbeLog.cs', 'Tracking.cs', 'VrSession.cs', 'WindowsContext.cs' |
+    $shared = @('EyeTargets.cs', 'MotionInput.cs', 'NativeModule.cs', 'OpenGlSubmission.cs', 'ProcessAddressSpace.cs', 'ProbeLog.cs', 'Tracking.cs', 'VrSession.cs', 'WindowsContext.cs' |
         ForEach-Object { Join-Path (Join-Path $PSScriptRoot 'openvr') $_ })
     $vrSources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'vr') -File -Filter '*.cs' |
         Sort-Object Name | Select-Object -ExpandProperty FullName)
@@ -62,6 +62,9 @@ if ($VR) {
         "/reference:$harmony" /r:System.dll /r:System.Core.dll /r:System.Numerics.dll /r:System.Drawing.dll `
         @references @shared @vrSources (Join-Path $sdk 'openvr_api.cs')
     if ($LASTEXITCODE -ne 0) { throw "Integrated VR compilation failed ($LASTEXITCODE)." }
+    foreach ($name in (& (Join-Path $PSScriptRoot 'tools\Get-MotionFiles.ps1'))) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "input\$name") -Destination $out
+    }
     Copy-Item -LiteralPath (Join-Path $sdk 'openvr_api.dll') -Destination $out
     Copy-Item -LiteralPath (Join-Path $sdk 'LICENSE') -Destination (Join-Path $out 'LICENSE-OpenVR.txt')
     Write-Output "Built $vrAssembly with the pinned OpenVR binding and local game references."

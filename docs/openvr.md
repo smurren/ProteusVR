@@ -29,6 +29,7 @@ Once verification succeeds, return to the [build guide](build.md#4-choose-how-yo
 | Loader architecture | Windows x86 (PE32, machine `0x014c`) |
 | System interface | `IVRSystem_022` |
 | Compositor interface | `IVRCompositor_028` |
+| Integrated motion input interface | [`IVRInput_010`](motion-input.md#abi-and-implementation-references) |
 
 The matching generated C# binding and signed loader communicate with the installed SteamVR runtime. Do not substitute the x64 loader or mix interface versions.
 

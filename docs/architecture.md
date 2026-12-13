@@ -64,7 +64,7 @@ Some stock drawing operations advance random-number state or modify camera and r
 
 Main components: [`openvr/VrSession.cs`](../openvr/VrSession.cs) for runtime pose and projection data, and [`vr/GameVr.cs`](../vr/GameVr.cs) for game integration and stereo rendering.
 
-### Head tracking and gamepad input
+### Head tracking and controller input
 
 The VR camera combines body yaw, a recentered standing-space origin, tracked headset rotation and translation, and the eye offsets. The gamepad controls locomotion and body rotation independently of the headset view. Stock input and interaction rules remain in place.
 
@@ -73,6 +73,8 @@ The shared bootstrap supplies verified device GUID mappings from [`src/Controlle
 Recentering establishes the current head position and horizontal heading as the new reference. Input is gated during menu transitions or loss of focus, with neutral input required before gameplay commands are rearmed.
 
 See [`vr/GameTracking.cs`](../vr/GameTracking.cs) and [`vr/VrControls.cs`](../vr/VrControls.cs).
+
+The integrated VR session registers [SteamVR actions](../input/actions.json) at startup. [MotionInput](../openvr/MotionInput.cs) produces one sample at the original Player One read. The two sources rearm independently and share stock gamepad semantics. See [motion controller integration](motion-input.md) for the input audit, driver evidence and acceptance procedure.
 
 ### Title, menus and scene transitions
 

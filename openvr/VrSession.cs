@@ -17,9 +17,10 @@ namespace ProteusVR.OpenVrProbe
         private readonly CVRSystem system;
         private readonly CVRCompositor compositor;
         private readonly ProbeLog log;
+        private MotionInput motion;
         private bool initialized, hasSubmitted;
 
-        internal VrSession(EVRApplicationType appType, bool configureScene, ProbeLog log)
+        internal VrSession(EVRApplicationType appType, bool configureScene, ProbeLog log, bool enableMotion = false)
         {
             this.log = log;
             log.Call("LoadLibraryEx openvr_api.dll", () => NativeModule.LoadBesideExecutable("openvr_api.dll"));
@@ -53,6 +54,10 @@ namespace ProteusVR.OpenVrProbe
                 log.Write("Negotiated {0} and {1} function tables.", OpenVR.IVRSystem_Version, OpenVR.IVRCompositor_Version);
                 if (!configureScene)
                     return;
+
+                // The action manifest must precede even the first system event poll.
+                if (enableMotion)
+                    motion = MotionInput.Start(GetTable, AppDomain.CurrentDomain.BaseDirectory, log);
 
                 log.Call("IVRCompositor.SetTrackingSpace " + Universe, () => compositor.SetTrackingSpace(Universe));
                 if (log.Call<ETrackingUniverseOrigin>("IVRCompositor.GetTrackingSpace", compositor.GetTrackingSpace) != Universe)
@@ -135,6 +140,7 @@ namespace ProteusVR.OpenVrProbe
             while (system.PollNextEvent(ref e, EventSize))
             {
                 var type = (EVREventType)e.eventType;
+                if (motion != null) motion.Observe(type);
                 if (focusEvent != null && (type == EVREventType.VREvent_DashboardActivated ||
                     type == EVREventType.VREvent_DashboardDeactivated ||
                     type == EVREventType.VREvent_InputFocusChanged ||
@@ -151,6 +157,22 @@ namespace ProteusVR.OpenVrProbe
                 }
             }
             return false;
+        }
+
+        internal MotionSample ReadMotion(uint processId, bool atTitle)
+        {
+            if (motion == null) return default(MotionSample);
+            try
+            {
+                if (system.IsInputAvailable() && (!atTitle || SceneAcceptsGameplayInput(processId)))
+                    return motion.Read();
+            }
+            catch (Exception error)
+            {
+                motion = null;
+                log.Write("SteamVR motion polling disabled | {0}", error.Message);
+            }
+            return default(MotionSample);
         }
 
         internal EVRCompositorError WaitForPose(out RigidPose pose, out string tracking)
@@ -260,6 +282,7 @@ namespace ProteusVR.OpenVrProbe
             if (!initialized)
                 return;
             initialized = false;
+            motion = null;
             try { Clear(); }
             finally { log.Call("VR_ShutdownInternal", OpenVR.ShutdownInternal); }
         }

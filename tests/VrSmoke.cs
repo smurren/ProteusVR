@@ -128,6 +128,7 @@ namespace ProteusVR
                 TestLuaDiagnostic(log);
                 TestGameTracking();
                 TestGamepadControls();
+                TestMotionInput(log);
                 TestRandom();
                 TestProfile(log);
                 TestBenchmark();

@@ -61,7 +61,7 @@ namespace ProteusVR
         private readonly GameTracking tracking = new GameTracking();
         private readonly VrControls controls = new VrControls();
         private uint processId;
-        private bool dashboardActive, gameplayBlocked, inputAllowed, resetTurnSmoothing;
+        private bool dashboardActive, gameplayBlocked, inputAllowed, resetTurnSmoothing, loading;
         private string inputBlockReason;
         private readonly MenuPanel menu = new MenuPanel();
         private readonly MenuPanel title = new MenuPanel();
@@ -178,7 +178,7 @@ namespace ProteusVR
             focusEvent = ReportFocusEvent;
         }
 
-        public static IDisposable Start(float resolutionScale, bool profileEnabled, bool desktopTitle)
+        public static IDisposable Start(float resolutionScale, bool profileEnabled, bool desktopTitle, bool enableMotion)
         {
             float canopyPitchStrength = ParseCanopyPitchStrength(Environment.GetEnvironmentVariable(CanopyPitchStrengthVariable));
             float canopyVirtualCenterStrength = ParseCanopyVirtualCenterStrength(
@@ -220,7 +220,8 @@ namespace ProteusVR
                 StartupDeadline.Run(20000, log, () =>
                 {
                     WindowsContext.ReportNamespace(log);
-                    gameVr.vr = new VrSession(EVRApplicationType.VRApplication_Scene, true, log);
+                    if (!enableMotion) log.Write("SteamVR motion input disabled | check portable input files and setup log.");
+                    gameVr.vr = new VrSession(EVRApplicationType.VRApplication_Scene, true, log, enableMotion);
                     gameVr.submitEye = gameVr.vr.Submit;
                     if (gameVr.vr.Width <= 0 || gameVr.vr.Height <= 0)
                         throw new InvalidOperationException("SteamVR returned invalid eye target dimensions.");
@@ -762,6 +763,8 @@ namespace ProteusVR
             if (active == null || active.closed)
                 return;
             active.titleState = null;
+            active.loading = true;
+            active.controls.RequireNeutral();
             active.title.Close();
             if (!active.desktopTitle)
                 active.ReleaseGraphics("ending experimental title submissions before original world generation");
@@ -809,11 +812,15 @@ namespace ProteusVR
         private static GamePadState ReadGamepad(PlayerIndex index)
         {
             GamePadState sample = GamePad.GetState(index);
-            if (active == null || active.closed)
+            if (active == null || active.closed || index != PlayerIndex.One)
                 return sample;
             if (active.benchmark != null && active.benchmark.Active)
                 active.benchmark.MarkPadSample(Stopwatch.GetTimestamp());
-            return active.controls.FilterPad(sample, active.inputAllowed);
+            bool allowed = active.inputAllowed && !active.loading;
+            MotionSample motion = allowed ? active.vr.ReadMotion(active.processId, active.state == null) : default(MotionSample);
+            GamePadState merged = active.controls.Sample(sample, motion, allowed, active.ui != null && (int)active.ui.State == 0);
+            active.resetTurnSmoothing |= active.controls.MotionTurnInterrupted;
+            return merged;
         }
 
         private static bool CanSteer() { return active == null || active.closed || !active.gameplayBlocked; }
@@ -1031,7 +1038,10 @@ namespace ProteusVR
         {
             // The stock title joins the generation worker before the state machine enters gameplay.
             if (active != null && !active.closed)
+            {
+                active.loading = false;
                 active.controls.RequireNeutral();
+            }
         }
 
         private static void WorldExitPrefix()
@@ -1051,7 +1061,7 @@ namespace ProteusVR
             active.ui = null;
             active.menu.Close();
             active.tracking.Reset();
-            active.controls.ObserveRecenter(false, 0);
+            active.controls.RequireNeutral();
             active.gameplayBlocked = false;
             active.pausedSince = -1;
             active.trackingStatus = null;
@@ -1280,6 +1290,8 @@ namespace ProteusVR
                 benchmark.MarkPoseReady(Stopwatch.GetTimestamp());
             if (poseResult == EVRCompositorError.DoNotHaveFocus)
             {
+                controls.RequireNeutral();
+                resetTurnSmoothing = true;
                 Pause("Waiting for SteamVR scene focus.", false);
                 return false;
             }
@@ -1331,6 +1343,7 @@ namespace ProteusVR
             // The stock state machine completes island onExit before entering the title.
             // Loading renders also use GameState_Title, so Render alone cannot rearm it.
             active.titleState = __instance;
+            active.loading = false;
             active.title.Close();
             active.titleAlignment.Reset();
             active.titlePromptLogged = false;
@@ -1447,12 +1460,14 @@ namespace ProteusVR
             if (!TryPose(false, out head))
             {
                 controls.ObserveRecenter(false, 0);
+                controls.TakeMotionRecenter(false);
                 return false;
             }
             double waited = MillisecondsSince(started);
 
             if (state != current)
             {
+                loading = false;
                 if (generationRequests <= 8)
                     OpenGlSubmission.ReportMemory(log, "after generation, before first island eye draw");
                 if (profile != null)
@@ -1471,8 +1486,9 @@ namespace ProteusVR
             ObserveTrackedPosition(head.Position, now);
             bool canRecenter = inputAllowed && tracking.Anchored && (int)ui.State == 0 && !player.QuitRequest;
             bool gamepadRecenter = controls.ObserveRecenter(canRecenter, now);
+            bool motionRecenter = controls.TakeMotionRecenter(canRecenter);
             bool keyboardRecenter = inputAllowed && EngineGame.Keys.KeyJustPressed(SDL.SDL_Keycode.SDLK_F3);
-            string recenterSource = keyboardRecenter ? "F3" : gamepadRecenter ? "L3 + R3" : null;
+            string recenterSource = keyboardRecenter ? "F3" : gamepadRecenter ? "L3 + R3" : motionRecenter ? "SteamVR" : null;
             Vector3? previousReference = null;
             if (recenterSource != null)
             {
@@ -1836,7 +1852,11 @@ namespace ProteusVR
         private void ReportFocusEvent(EVREventType type)
         {
             if (type == EVREventType.VREvent_DashboardActivated || type == EVREventType.VREvent_DashboardDeactivated)
+            {
                 dashboardActive = type == EVREventType.VREvent_DashboardActivated;
+                controls.RequireNeutral();
+                resetTurnSmoothing = true;
+            }
             TraceTransition("SteamVR runtime event " + type);
         }
 

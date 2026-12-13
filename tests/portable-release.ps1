@@ -80,6 +80,8 @@ $archiveChecksum, $archiveName = (Get-Content -LiteralPath "$zip.sha256") -split
 Assert ((Get-FileHash -LiteralPath $zip).Hash -ceq $archiveChecksum -and (Split-Path -Leaf $zip) -ceq $archiveName) 'Detached ZIP checksum failed.'
 $expected = @('0Harmony.dll', 'LICENSE-OpenVR.txt', 'openvr_api.dll', 'ProteusVR.exe', 'ProteusVR.Mod.dll', 'ProteusVR.VR.dll',
     'README.txt', 'SHA256SUMS.txt', 'supported-proteus.sha256', 'THIRD-PARTY-NOTICES.txt')
+$motionFiles = @(& (Join-Path $root 'tools\Get-MotionFiles.ps1') -Directory $auto)
+$expected += $motionFiles
 $archiveLicense = Join-Path $auto 'LICENSE.txt'
 if ((Split-Path -Leaf $zip) -notlike '*-test-windows.zip' -or (Test-Path -LiteralPath $archiveLicense -PathType Leaf)) {
     $expected += 'LICENSE.txt'
@@ -110,6 +112,7 @@ Assert ((Check-Hashes $stockManifest $steamGame) -eq 783) 'Stock Steam installat
 $space = & (Join-Path $auto 'ProteusVR.exe') --address-space
 Assert ($LASTEXITCODE -eq 0 -and $space -match '0xFFFEFFFF') 'Extracted executable did not report the x86 LAA address range.'
 $profile = Invoke-Launcher $auto '--check-release-profile' 'VR=True | scale=1 | headset title=True | profiling=False | render diagnostic=False'
+Assert ($profile.Contains('SteamVR motion payload verified=True')) 'Prepared motion payload was not enabled.'
 foreach ($setting in 'PROTEUSVR_MSAA=4', 'PROTEUSVR_SHARP_VEGETATION=1', 'PROTEUSVR_REUSE_PACKED_TILE_BATCHES=1',
     'PROTEUSVR_CURRENT_BODY_YAW=1', 'PROTEUSVR_FAST_TILE_BILLBOARDS=1', 'PROTEUSVR_VEGETATION_TILE_CATALOG=1') {
     Assert ($profile.Contains($setting)) "Missing effective release setting: $setting"
@@ -119,6 +122,10 @@ Assert ((Check-Hashes $stockManifest $game) -eq 783) 'Prepared stock files do no
 $setup = Get-Content -LiteralPath (Join-Path $auto 'ProteusVR-Setup.log') -Raw
 Assert ($setup.Contains("Preparing game from: $steamGame")) 'Automatic Steam detection did not select the expected installation.'
 $preparedLauncher = Join-Path $game 'ProteusVR.exe'
+foreach ($file in $motionFiles) {
+    Assert ((Get-FileHash -LiteralPath (Join-Path $game $file)).Hash -eq
+        (Get-FileHash -LiteralPath (Join-Path $root "input\$file")).Hash) "Prepared action file differs: $file"
+}
 Assert ((Get-FileHash -LiteralPath $preparedLauncher).Hash -eq (Get-FileHash -LiteralPath (Join-Path $auto 'ProteusVR.exe')).Hash) 'Prepared executable differs.'
 $lastWrite = (Get-Item -LiteralPath $preparedLauncher).LastWriteTimeUtc
 Invoke-Launcher $auto '--check-release-profile' 'PROTEUSVR_MSAA=4' | Out-Null
@@ -133,6 +140,7 @@ Assert ($vrLog.Contains('Canopy orientation | Adaptive') -and $vrLog.Contains('V
     !$vrLog.Contains('Loaded runtime module:')) 'The no-argument launch did not reach the guarded scene entry.'
 
 $manual = Expand-Fixture 'manual path with spaces'
+[IO.File]::WriteAllText((Join-Path $manual 'actions.json'), '{')
 $partial = Join-Path $manual '.proteusvr-preparing'
 New-Item -Path $partial -ItemType Directory | Out-Null
 [IO.File]::WriteAllText((Join-Path $partial '.proteusvr-work'), 'ProteusVR preparation')
@@ -140,6 +148,8 @@ New-Item -Path $partial -ItemType Directory | Out-Null
 Invoke-Launcher $manual ('--prepare-only --game-dir "{0}" --mute' -f $game) 'Preparing your private Proteus copy' | Out-Null
 Assert (!(Test-Path -LiteralPath $partial) -and !(Test-Path -LiteralPath (Join-Path $manual 'Game\partial'))) 'Interrupted staging data survived recovery.'
 Assert ((Get-Content -LiteralPath (Join-Path $manual 'ProteusVR-Setup.log') -Raw).Contains('Removed interrupted temporary copy')) 'No interruption recovery diagnostic.'
+Assert (!(Test-Path -LiteralPath (Join-Path $manual 'Game\actions.json'))) 'Damaged input manifest reached the child.'
+Invoke-Launcher $manual '--check-release-profile' 'SteamVR motion payload verified=False' | Out-Null
 
 $badSource = Join-Path $manual 'Game'
 $failure = Expand-Fixture 'rejected files and removal'

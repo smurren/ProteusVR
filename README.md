@@ -5,7 +5,7 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 ## Features
 
 - Stereoscopic VR rendering with positional and rotational head tracking.
-- Mouse and keyboard or gamepad controls with independent head movement.
+- Mouse and keyboard, gamepad and experimental SteamVR controller input with independent head movement.
 - VR-compatible menus and headset recentering.
 - VR-specific visual and performance improvements.
 - Automatic first-run game preparation.
@@ -34,7 +34,7 @@ No compilation or additional mod manager is required.
 
 ## Controls
 
-Play with mouse and keyboard or a compatible gamepad. VR motion controllers are not currently supported. Keep the game window focused.
+Keep the game window focused. SteamVR motion-controller support is available in development builds from this branch. The published 1.0.0 ZIP predates it.
 
 | Action | Mouse and keyboard (defaults) | Gamepad (Xbox-style names) |
 | --- | --- | --- |
@@ -47,7 +47,31 @@ Play with mouse and keyboard or a compatible gamepad. VR motion controllers are 
 
 To recenter, look straight ahead while on the island. The game's options include mouse look and alternate keyboard movement and turning layouts.
 
+### SteamVR controllers (development builds)
+
+Move the left stick to point in menus or walk. The right stick turns and looks up or down. Release the controls after loading or closing the dashboard. Use Back to leave a submenu, or **hold Back on the island** to return to the title.
+
+| Controller | Interact / confirm | Island menu | Back | Recenter |
+| --- | --- | --- | --- | --- |
+| PS VR2 Sense (Sony PC driver) | Cross | Circle | Triangle | Square |
+| Touch, Pico, Cosmos, Vive Focus 3 | A | B | Y | X |
+| Index | Right A | Right B | Left B | Left A |
+| Steam Frame | A | B | D-pad down | View |
+| Vive wands, Windows Mixed Reality | Right trigger | Right menu | Left trigger | Left menu |
+
+Click the left or right stick for the previous or next options page. Wands and Windows Mixed Reality use the left and right grips for pages. On wands, **touch** the trackpads in place of the sticks and lift your thumbs to stop.
+
+Motion controllers use a dedicated, rebindable **Recenter** action. On Sense, tap Square to recenter in ProteusVR. Hold Options for Sony's independent system recenter. Sense stick clicks change options pages. The L3 + R3 recenter shortcut applies to conventional gamepads.
+
 ## Compatibility and Known Issues
+
+| Input | Validation |
+| --- | --- |
+| Xbox Elite Series 2, DualShock 4 (USB and Bluetooth), DualSense (USB and Bluetooth) | Physically validated conventional gamepads |
+| PS VR2 Sense with Sony's official PC driver | Physically validated in native VR gameplay |
+| Meta Quest / Oculus Touch, Steam Frame, Valve Index, Vive wands, Vive Cosmos, Windows Mixed Reality, Pico, Vive Focus 3 | Default SteamVR bindings implemented and statically validated. Community hardware confirmation pending. |
+
+See the [binding details and community reporting guide](docs/motion-input.md#report-controller-compatibility). Live testing of personal binding persistence, community publishing, portable relocation, and extended mixed-input and reconnect behavior is deferred.
 
 ProteusVR uses SteamVR's recommended rendering resolution. Performance will vary depending on your hardware and resolution settings.
 

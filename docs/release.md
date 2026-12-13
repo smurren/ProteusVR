@@ -44,6 +44,7 @@ Complete the Harmony hash and smoke checks in the [Harmony guide](harmony.md#loc
 
 ```powershell
 $prepared = .\tests\portable-release.ps1 -Archive $zip -GameDirectory $stock
+.\tests\motion-bindings.ps1
 .\tests\vr-smoke.ps1 -LargeAddressAware -FullSizeGl -MultisampleGl -PreparedReleaseGame $prepared
 .\tests\smoke.ps1 -LargeAddressAware
 .\tests\audio-smoke.ps1 -LargeAddressAware
@@ -79,7 +80,7 @@ Publish the Windows ZIP and detached checksum with a Git tag pointing to the exa
 
 ## Portable payload
 
-The distributable ZIP contains the following 11 files:
+The current development package contains 21 files.
 
 | File | Purpose |
 | --- | --- |
@@ -88,12 +89,14 @@ The distributable ZIP contains the following 11 files:
 | `ProteusVR.VR.dll` | VR rendering and runtime integration |
 | `0Harmony.dll` | Pinned merged Harmony dependency |
 | `openvr_api.dll` | Pinned Valve Windows x86 loader |
+| `actions.json` | SteamVR input actions and localization |
+| `bindings_*.json` (9 files) | [Controller defaults](motion-input.md#defaults-and-evidence) referenced relative to the action manifest |
 | `README.txt` | Standalone player instructions |
 | `LICENSE.txt` | ProteusVR MIT license |
 | `LICENSE-OpenVR.txt` | Valve license |
 | `THIRD-PARTY-NOTICES.txt` | Applicable third-party licenses and notices |
 | `supported-proteus.sha256` | Relative paths and hashes of supported original game files |
-| `SHA256SUMS.txt` | Checksums of the other ten package files |
+| `SHA256SUMS.txt` | Checksums of the other 20 package files |
 
 On first launch, the portable installer uses the manifests to verify its inputs and prepare a separate `Game` directory. The game files themselves are not included in the downloadable package. See the [launcher architecture](architecture.md#launcher-and-runtime-patching).
 

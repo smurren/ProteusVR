@@ -1,0 +1,36 @@
+{
+  "action_sets": [{ "name": "/actions/game", "usage": "single" }],
+  "actions": [
+    { "name": "/actions/game/in/move", "type": "vector2" },
+    { "name": "/actions/game/in/turn", "type": "vector2" },
+    { "name": "/actions/game/in/confirm", "type": "boolean" },
+    { "name": "/actions/game/in/menu", "type": "boolean" },
+    { "name": "/actions/game/in/back", "type": "boolean" },
+    { "name": "/actions/game/in/previous", "type": "boolean" },
+    { "name": "/actions/game/in/next", "type": "boolean" },
+    { "name": "/actions/game/in/recenter", "type": "boolean" }
+  ],
+  "default_bindings": [
+    { "controller_type": "playstation_vr2_sense", "binding_url": "bindings_playstation_vr2_sense.json" },
+    { "controller_type": "oculus_touch", "binding_url": "bindings_oculus_touch.json" },
+    { "controller_type": "frame_controller", "binding_url": "bindings_frame_controller.json" },
+    { "controller_type": "knuckles", "binding_url": "bindings_knuckles.json" },
+    { "controller_type": "vive_controller", "binding_url": "bindings_vive_controller.json" },
+    { "controller_type": "vive_cosmos_controller", "binding_url": "bindings_vive_cosmos_controller.json" },
+    { "controller_type": "holographic_controller", "binding_url": "bindings_holographic_controller.json" },
+    { "controller_type": "pico_controller", "binding_url": "bindings_pico_controller.json" },
+    { "controller_type": "vive_focus3_controller", "binding_url": "bindings_vive_focus3_controller.json" }
+  ],
+  "localization": [{
+    "language_tag": "en_US",
+    "/actions/game": "Proteus",
+    "/actions/game/in/move": "Move / point in menus",
+    "/actions/game/in/turn": "Turn / look up and down / navigate",
+    "/actions/game/in/confirm": "Interact / confirm",
+    "/actions/game/in/menu": "Open or close island menu",
+    "/actions/game/in/back": "Back / hold on island to return to title",
+    "/actions/game/in/previous": "Previous options page",
+    "/actions/game/in/next": "Next options page",
+    "/actions/game/in/recenter": "Recenter headset on island"
+  }]
+}

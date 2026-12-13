@@ -20,8 +20,43 @@ If file verification fails, use Proteus > Properties > Installed Files >
 Verify integrity of game files in Steam, then check that the installed build
 is supported.
 
-Play with mouse and keyboard or a compatible gamepad. VR motion controllers
-are not currently supported. Keep the game window focused.
+Keep the game window focused. Play with mouse and keyboard, a compatible
+gamepad or SteamVR motion controllers (experimental).
+
+SteamVR controllers: Point or move with the left stick. Turn and look with
+the right stick. Click the sticks to change options pages. Release controls
+after loading, switching menus or closing the dashboard. Use Back to leave
+a submenu or hold it during gameplay to return to the title.
+
+Controller             Confirm     Menu        Back        Recenter
+PS VR2 Sense (Sony)    Cross       Circle      Triangle    Square
+Touch/Pico/Cosmos      A           B           Y           X
+Vive Focus 3           A           B           Y           X
+Valve Index            Right A     Right B     Left B      Left A
+Steam Frame            A           B           D-pad down  View
+Vive wands / WMR       R trigger   R menu      L trigger   L menu
+
+Native gameplay passed on PS VR2 Sense with Sony's official PC driver.
+Default bindings for all eight other motion-controller families in the
+table passed static checks and await community hardware confirmation.
+Physically tested gamepads are Xbox Elite Series 2, DualShock 4 and
+DualSense. Both PlayStation gamepads passed over USB and Bluetooth.
+
+The motion-controller Recenter action is rebindable in SteamVR. On Sense,
+tap Square to recenter in ProteusVR. Holding Options invokes Sony's
+independent system recenter. Stick clicks change options pages on Sense.
+
+Wands use trackpad touch instead of sticks. Lift your thumbs to stop.
+Wands and WMR use grips for options pages. If a binding needs adjustment,
+use the running application's SteamVR binding editor. Keep the packaged
+JSON files unchanged.
+If input files fail verification, extract the ZIP into a fresh folder.
+
+Report compatibility at https://github.com/smurren/ProteusVR/issues.
+Include controller, connection, headset, SteamVR and driver versions,
+whether defaults worked, and any action and button changed. Live checks
+for personal binding persistence, community publishing, relocation,
+and extended mixed input or controller reconnect behavior are deferred.
 
 Mouse and keyboard (defaults): W/A/S/D moves, and moving the mouse turns.
 Hold the left mouse button to move forward or the right mouse button to

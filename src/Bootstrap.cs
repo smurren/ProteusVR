@@ -128,7 +128,11 @@ internal static class Bootstrap
         if (!File.Exists(path))
             throw new FileNotFoundException("VR build missing. Build with .\\build.ps1 -VR and deploy the VR files.", path);
         MethodInfo start = Assembly.LoadFrom(path).GetType("ProteusVR.GameVr", true).GetMethod("Start");
-        return (IDisposable)start.Invoke(null, new object[] { scale, profile, desktopTitle });
+        bool enableMotion = true;
+#if PORTABLE_RELEASE
+        enableMotion = PortableInstall.MotionAvailable;
+#endif
+        return (IDisposable)start.Invoke(null, new object[] { scale, profile, desktopTitle, enableMotion });
     }
 
     private static string[] GetGameArguments(string[] args, out bool enableRenderHook, out bool enableVr, out float vrScale,
