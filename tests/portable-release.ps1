@@ -128,6 +128,7 @@ Invoke-Launcher $auto '' 'OpenVR initialization failed' | Out-Null
 $bootstrapLog = Get-Content -LiteralPath (Join-Path $game 'ProteusVR.log') -Raw
 $vrLog = Get-Content -LiteralPath (Join-Path $game 'ProteusVR-VR.log') -Raw
 Assert ($bootstrapLog.Contains('Release profile | VR=True | scale=1 | headset title=True | profiling=False')) 'The no-argument launch did not select VR at scale 1.0.'
+Assert ($bootstrapLog.Contains('SDL controller catalog configured.')) 'The prepared child did not configure the SDL controller catalog.'
 Assert ($vrLog.Contains('Canopy orientation | Adaptive') -and $vrLog.Contains('VR_InitInternal2 (VRApplication_Scene)') -and
     !$vrLog.Contains('Loaded runtime module:')) 'The no-argument launch did not reach the guarded scene entry.'
 

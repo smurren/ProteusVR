@@ -8,7 +8,7 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
 $source = Join-Path $PSScriptRoot 'src'
 $out = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $PSScriptRoot 'local\build' }
 $portableArgs = @()
-$bootstrapSources = @((Join-Path $source 'Bootstrap.cs'))
+$bootstrapSources = (Join-Path $source 'Bootstrap.cs'), (Join-Path $source 'ControllerMappings.cs')
 if ($PortableManifest) {
     if (!$VR -or !$LargeAddressAware) { throw 'Portable builds require -VR and -LargeAddressAware.' }
     $manifest = (Resolve-Path -LiteralPath $PortableManifest).Path

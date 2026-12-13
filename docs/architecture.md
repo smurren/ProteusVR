@@ -68,6 +68,8 @@ Main components: [`openvr/VrSession.cs`](../openvr/VrSession.cs) for runtime pos
 
 The VR camera combines body yaw, a recentered standing-space origin, tracked headset rotation and translation, and the eye offsets. The gamepad controls locomotion and body rotation independently of the headset view. Stock input and interaction rules remain in place.
 
+The shared bootstrap supplies verified device GUID mappings from [`src/ControllerMappings.cs`](../src/ControllerMappings.cs) before the game's SDL initialization. SDL reads the catalog and then any existing `SDL_GAMECONTROLLERCONFIG` rows, so user mappings take precedence. The catalog is compiled into the launcher. Other devices continue through SDL's built-in mappings and Wuwei's generic joystick path.
+
 Recentering establishes the current head position and horizontal heading as the new reference. Input is gated during menu transitions or loss of focus, with neutral input required before gameplay commands are rearmed.
 
 See [`vr/GameTracking.cs`](../vr/GameTracking.cs) and [`vr/VrControls.cs`](../vr/VrControls.cs).

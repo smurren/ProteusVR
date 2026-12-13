@@ -104,6 +104,7 @@ internal static class Bootstrap
                 File.AppendAllText(logPath, "Game audio muted | SDL audio driver: dummy" + Environment.NewLine);
             }
 
+            ControllerMappings.Configure(gameDirectory, logPath);
             Assembly game = Assembly.LoadFrom(Path.Combine(gameDirectory, "Proteus.exe"));
             MethodInfo entryPoint = game.EntryPoint;
             if (entryPoint == null)
