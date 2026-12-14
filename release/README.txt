@@ -29,22 +29,27 @@ after loading, switching menus or closing the dashboard. Use Back to leave
 a submenu or hold it during gameplay to return to the title.
 
 Controller             Confirm     Menu        Back        Recenter
-PS VR2 Sense (Sony)    Cross       Circle      Triangle    Square
+PS VR2 Sense (Sony)    Cross       Options tap Triangle    Hold L3 + R3
 Touch/Pico/Cosmos      A           B           Y           X
 Vive Focus 3           A           B           Y           X
 Valve Index            Right A     Right B     Left B      Left A
 Steam Frame            A           B           D-pad down  View
 Vive wands / WMR       R trigger   R menu      L trigger   L menu
 
-Native gameplay passed on PS VR2 Sense with Sony's official PC driver.
-Default bindings for all eight other motion-controller families in the
-table passed static checks and await community hardware confirmation.
+PS VR2 Sense passed physical acceptance with Sony's official PC driver,
+including title and island recentering, Options tap, and native Options hold.
+The eight other defaults passed static checks and await community
+hardware confirmation.
 Physically tested gamepads are Xbox Elite Series 2, DualShock 4 and
 DualSense. Both PlayStation gamepads passed over USB and Bluetooth.
 
-The motion-controller Recenter action is rebindable in SteamVR. On Sense,
-tap Square to recenter in ProteusVR. Holding Options invokes Sony's
-independent system recenter. Stick clicks change options pages on Sense.
+On Sense, hold both stick clicks (L3 + R3) for about 0.65 seconds to
+reposition the VR title panel or recenter the island view, as with F3.
+Release Options within 350 ms to toggle the island menu. Circle also
+toggles the menu. Hold Options until Sony resets the headset's line of
+sight. PS opens the SteamVR dashboard. Individual stick clicks change
+options pages on release. Square is available for custom bindings.
+The dedicated Recenter action remains rebindable in SteamVR.
 
 Wands use trackpad touch instead of sticks. Lift your thumbs to stop.
 Wands and WMR use grips for options pages. If a binding needs adjustment,
@@ -61,15 +66,16 @@ and extended mixed input or controller reconnect behavior are deferred.
 Mouse and keyboard (defaults): W/A/S/D moves, and moving the mouse turns.
 Hold the left mouse button to move forward or the right mouse button to
 move backward. Space interacts, F1 opens or closes the in-game menu, and
-you can point and left-click to select menu items. Press F3 to recenter.
+you can point and left-click to select menu items. Press F3 to reposition
+the VR title panel or recenter the island view.
 
 Gamepad (Xbox-style names): The left stick moves, the right stick turns,
 A interacts, and Menu / Start opens or closes the in-game menu. Point
 with the left stick and press A to select a menu item. Hold both
-thumbstick buttons (L3 + R3) for about 0.65 seconds to recenter.
+thumbstick buttons (L3 + R3) for about 0.65 seconds to recenter on the island.
 
-To recenter, look straight ahead while on the island. The game's options
-include mouse look and alternate keyboard movement and turning layouts.
+Look straight ahead to recenter. The game's options include mouse look
+and alternate keyboard movement and turning layouts.
 
 Headset and hardware coverage is limited, and minimum hardware requirements
 have yet to be established. Flat leaves and some ground textures can shimmer

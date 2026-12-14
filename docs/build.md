@@ -215,7 +215,7 @@ The following tests are useful when making code changes. They are not required m
 | Bootstrap smoke | Launcher, arguments, LAA, mute and synthetic render hook |
 | Audio smoke | Stock SDL mixer behavior using silent disk and dummy drivers |
 | Controller mappings | Bundled x86 SDL registration, user override precedence and stock mapping behavior |
-| Motion bindings | Action names, localization, source modes, output types and full coverage for each default |
+| Motion bindings | Action names, requirements, localization, source modes, output types and complete gameplay coverage for each default |
 | VR smoke | Tracking, input, lifecycle, full-size stereo targets, multisampling and fallbacks |
 
 Add `-InstalledProfiles` to the motion bindings test to compare defaults with local SteamVR driver profiles, SteamVR Home and Sony's PC driver. This optional read-only check requires all those reference files. See [motion input](motion-input.md) for physical acceptance and driver differences.

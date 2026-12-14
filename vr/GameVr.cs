@@ -248,7 +248,9 @@ namespace ProteusVR
                 log.Write("Fast tile billboards enabled: {0}", fastBillboards);
                 log.Write("Vegetation tile catalog enabled: {0}", gameVr.tileBatches != null && gameVr.tileBatches.UsesCatalog);
                 log.Write("Session stall trace enabled: {0}", gameVr.stallTrace != null);
-                log.Write("VR controls: stock movement and turning; hold both stick clicks to recenter yaw.");
+                log.Write("VR controls | F3 or a Sense L3 + R3 hold recenters the VR title panel or island view.");
+                log.Write("VR controls | The island also supports gamepad L3 + R3 and bound SteamVR Recenter.");
+                log.Write("Sense | Options tap opens or closes the island menu. Options hold resets Sony's tracking origin.");
                 return gameVr;
             }
             catch (Exception error)
@@ -818,7 +820,9 @@ namespace ProteusVR
                 active.benchmark.MarkPadSample(Stopwatch.GetTimestamp());
             bool allowed = active.inputAllowed && !active.loading;
             MotionSample motion = allowed ? active.vr.ReadMotion(active.processId, active.state == null) : default(MotionSample);
-            GamePadState merged = active.controls.Sample(sample, motion, allowed, active.ui != null && (int)active.ui.State == 0);
+            bool onIsland = active.ui != null;
+            GamePadState merged = active.controls.Sample(sample, motion, allowed, onIsland,
+                onIsland && (int)active.ui.State == 0, active.clock.Elapsed.TotalSeconds);
             active.resetTurnSmoothing |= active.controls.MotionTurnInterrupted;
             return merged;
         }
@@ -933,8 +937,12 @@ namespace ProteusVR
                     quit = active.vr.QuitRequested(out originChanged, active.focusEvent);
                     if (!quit)
                         active.UpdateInputFocus();
-                    if (originChanged && active.tracking.Anchored)
-                        active.ReportStatus("SteamVR reported a standing origin change. Face forward and hold L3 + R3 or press F3 to recenter.");
+                    if (originChanged)
+                    {
+                        active.controls.CancelMenuTap();
+                        if (active.tracking.Anchored)
+                            active.ReportStatus("SteamVR tracking origin changed. To align the island view, look forward and press F3, hold L3 + R3 on gamepad or Sense, or use your SteamVR Recenter binding.");
+                    }
                 }
                 catch (Exception error)
                 {
@@ -1383,6 +1391,7 @@ namespace ProteusVR
             var worker = rack == null ? null : (Thread)postcardWorker.GetValue(rack);
             if (worker != null && worker.IsAlive)
             {
+                controls.ObserveMotionChord(false, 0);
                 titleAlignment.Reset();
                 return;
             }
@@ -1391,11 +1400,17 @@ namespace ProteusVR
             RigidPose head;
             if (!TryPose(true, out head))
             {
+                controls.ObserveMotionChord(false, 0);
                 titleAlignment.Reset();
                 return;
             }
-            if (EngineGame.Keys.KeyJustPressed(SDL.SDL_Keycode.SDLK_F3))
+            bool keyboardRecenter = EngineGame.Keys.KeyJustPressed(SDL.SDL_Keycode.SDLK_F3);
+            bool motionRecenter = controls.ObserveMotionChord(inputAllowed, clock.Elapsed.TotalSeconds);
+            if (keyboardRecenter || motionRecenter)
+            {
                 title.Open(head);
+                log.Write("VR title recenter via {0}", keyboardRecenter ? "F3" : "SteamVR L3 + R3");
+            }
             else if (!title.Visible)
             {
                 if (!titleAlignment.Observe(head, vr.ReadyForTitleAnchor(), clock.Elapsed.TotalSeconds))
@@ -1460,7 +1475,7 @@ namespace ProteusVR
             if (!TryPose(false, out head))
             {
                 controls.ObserveRecenter(false, 0);
-                controls.TakeMotionRecenter(false);
+                controls.TakeMotionRecenter(false, 0);
                 return false;
             }
             double waited = MillisecondsSince(started);
@@ -1486,9 +1501,9 @@ namespace ProteusVR
             ObserveTrackedPosition(head.Position, now);
             bool canRecenter = inputAllowed && tracking.Anchored && (int)ui.State == 0 && !player.QuitRequest;
             bool gamepadRecenter = controls.ObserveRecenter(canRecenter, now);
-            bool motionRecenter = controls.TakeMotionRecenter(canRecenter);
+            string motionRecenter = controls.TakeMotionRecenter(canRecenter, now);
             bool keyboardRecenter = inputAllowed && EngineGame.Keys.KeyJustPressed(SDL.SDL_Keycode.SDLK_F3);
-            string recenterSource = keyboardRecenter ? "F3" : gamepadRecenter ? "L3 + R3" : motionRecenter ? "SteamVR" : null;
+            string recenterSource = keyboardRecenter ? "F3" : gamepadRecenter ? "L3 + R3" : motionRecenter;
             Vector3? previousReference = null;
             if (recenterSource != null)
             {

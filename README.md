@@ -43,9 +43,9 @@ Keep the game window focused. SteamVR motion-controller support is available in 
 | Interact | Space | A |
 | Open or close the in-game menu | F1 | Menu / Start |
 | Select a menu item | Point and left-click | Point with the left stick, then press A |
-| Recenter headset view | F3 | Hold L3 + R3 for about 0.65 seconds |
+| Recenter in ProteusVR | F3 at the VR title or on the island | Hold L3 + R3 for about 0.65 seconds on the island |
 
-To recenter, look straight ahead while on the island. The game's options include mouse look and alternate keyboard movement and turning layouts.
+Look straight ahead to recenter. The game's options include mouse look and alternate keyboard movement and turning layouts.
 
 ### SteamVR controllers (development builds)
 
@@ -53,22 +53,22 @@ Move the left stick to point in menus or walk. The right stick turns and looks u
 
 | Controller | Interact / confirm | Island menu | Back | Recenter |
 | --- | --- | --- | --- | --- |
-| PS VR2 Sense (Sony PC driver) | Cross | Circle | Triangle | Square |
+| PS VR2 Sense (Sony PC driver) | Cross | Options tap (up to 350 ms) or Circle | Triangle | Hold L3 + R3 for about 0.65 seconds |
 | Touch, Pico, Cosmos, Vive Focus 3 | A | B | Y | X |
 | Index | Right A | Right B | Left B | Left A |
 | Steam Frame | A | B | D-pad down | View |
 | Vive wands, Windows Mixed Reality | Right trigger | Right menu | Left trigger | Left menu |
 
-Click the left or right stick for the previous or next options page. Wands and Windows Mixed Reality use the left and right grips for pages. On wands, **touch** the trackpads in place of the sticks and lift your thumbs to stop.
+Click the left or right stick for the previous or next options page. On Sense, the page changes when you release an individual click. Wands and Windows Mixed Reality use the left and right grips for pages. On wands, **touch** the trackpads in place of the sticks and lift your thumbs to stop.
 
-Motion controllers use a dedicated, rebindable **Recenter** action. On Sense, tap Square to recenter in ProteusVR. Hold Options for Sony's independent system recenter. Sense stick clicks change options pages. The L3 + R3 recenter shortcut applies to conventional gamepads.
+On Sense, release Options within 350 ms to toggle the island menu. Hold Options until Sony resets the headset's line of sight. For game-level alignment, hold both stick clicks to reposition the VR title panel or recenter the island view, just as with F3. The PS button opens the SteamVR dashboard. Square is available for custom bindings. The dedicated **Recenter** action remains available in the binding editor and is the default on the other listed motion controllers.
 
 ## Compatibility and Known Issues
 
 | Input | Validation |
 | --- | --- |
 | Xbox Elite Series 2, DualShock 4 (USB and Bluetooth), DualSense (USB and Bluetooth) | Physically validated conventional gamepads |
-| PS VR2 Sense with Sony's official PC driver | Physically validated in native VR gameplay |
+| PS VR2 Sense with Sony's official PC driver | Physically validated in native VR, including title and island recentering, Options tap, and Sony's native Options hold |
 | Meta Quest / Oculus Touch, Steam Frame, Valve Index, Vive wands, Vive Cosmos, Windows Mixed Reality, Pico, Vive Focus 3 | Default SteamVR bindings implemented and statically validated. Community hardware confirmation pending. |
 
 See the [binding details and community reporting guide](docs/motion-input.md#report-controller-compatibility). Live testing of personal binding persistence, community publishing, portable relocation, and extended mixed-input and reconnect behavior is deferred.

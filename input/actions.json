@@ -6,9 +6,12 @@
     { "name": "/actions/game/in/confirm", "type": "boolean" },
     { "name": "/actions/game/in/menu", "type": "boolean" },
     { "name": "/actions/game/in/back", "type": "boolean" },
-    { "name": "/actions/game/in/previous", "type": "boolean" },
-    { "name": "/actions/game/in/next", "type": "boolean" },
-    { "name": "/actions/game/in/recenter", "type": "boolean" }
+    { "name": "/actions/game/in/previous", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/game/in/next", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/game/in/recenter", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/game/in/leftstick", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/game/in/rightstick", "type": "boolean", "requirement": "optional" },
+    { "name": "/actions/game/in/menutap", "type": "boolean", "requirement": "optional" }
   ],
   "default_bindings": [
     { "controller_type": "playstation_vr2_sense", "binding_url": "bindings_playstation_vr2_sense.json" },
@@ -31,6 +34,9 @@
     "/actions/game/in/back": "Back / hold on island to return to title",
     "/actions/game/in/previous": "Previous options page",
     "/actions/game/in/next": "Next options page",
-    "/actions/game/in/recenter": "Recenter headset on island"
+    "/actions/game/in/recenter": "Recenter island view",
+    "/actions/game/in/leftstick": "Left stick click (previous page / hold both to recenter)",
+    "/actions/game/in/rightstick": "Right stick click (next page / hold both to recenter)",
+    "/actions/game/in/menutap": "Open or close island menu on a short tap"
   }]
 }

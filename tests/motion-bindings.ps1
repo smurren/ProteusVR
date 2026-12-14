@@ -4,8 +4,12 @@ $root = Split-Path -Parent $PSScriptRoot
 $directory = Join-Path $root 'input'
 $files = @(& (Join-Path $root 'tools\Get-MotionFiles.ps1'))
 $manifest = Get-Content -LiteralPath (Join-Path $directory 'actions.json') -Raw | ConvertFrom-Json
-$actions = 'move','turn','confirm','menu','back','previous','next','recenter' | ForEach-Object { "/actions/game/in/$_" }
+$optional = 'previous','next','recenter','leftstick','rightstick','menutap' | ForEach-Object { "/actions/game/in/$_" }
+$actions = @('move','turn','confirm','menu','back' | ForEach-Object { "/actions/game/in/$_" }) + $optional
 if (Compare-Object $actions $manifest.actions.name -CaseSensitive) { throw 'Unexpected logical actions' }
+if (Compare-Object $optional @($manifest.actions | Where-Object requirement -ceq 'optional').name -CaseSensitive) {
+    throw 'Unexpected optional actions'
+}
 $profiles = @{
     playstation_vr2_sense = 'playstation_vr2_sense_controller'
     oculus_touch = 'oculus\resources\input\touch'
@@ -18,6 +22,35 @@ $profiles = @{
     holographic_controller = 'holographic'
 }
 if (Compare-Object @($profiles.Keys) $manifest.default_bindings.controller_type -CaseSensitive) { throw 'Unexpected controller types' }
+$senseButtons = @{
+    '/user/hand/left/input/left_stick' = 'leftstick'
+    '/user/hand/right/input/right_stick' = 'rightstick'
+    '/user/hand/right/input/options' = 'menutap'
+    '/user/hand/right/input/circle' = 'menu'
+    '/user/hand/left/input/triangle' = 'back'
+    '/user/hand/right/input/cross' = 'confirm'
+}
+foreach ($type in $profiles.Keys) {
+    $binding = Get-Content -LiteralPath "$directory\bindings_$type.json" -Raw | ConvertFrom-Json
+    $sources = $binding.bindings.'/actions/game'.sources
+    if ($type -eq 'playstation_vr2_sense') {
+        if (Compare-Object @($senseButtons.Keys) $sources.path -CaseSensitive) { throw 'Unexpected Sense sources' }
+        foreach ($source in $sources) {
+            if ($source.inputs.click.output -cne ('/actions/game/in/' + $senseButtons[$source.path])) {
+                throw "Unexpected Sense binding for $($source.path)"
+            }
+        }
+    } else {
+        $clicks = $sources.inputs.click.output
+        foreach ($action in 'menu','previous','next','recenter') {
+            if ("/actions/game/in/$action" -cnotin $clicks) { throw "$type needs its direct $action binding" }
+        }
+        if ($type -eq 'vive_controller' -and '/actions/game/in/recenter' -cnotin
+            ($sources | Where-Object path -ceq '/user/hand/left/input/application_menu').inputs.click.output) {
+            throw 'Vive wands need a recenter fallback without thumbsticks'
+        }
+    }
+}
 Write-Output "Validated localized actions and complete bindings in $($files.Count) JSON files."
 if (!$InstalledProfiles) { return }
 

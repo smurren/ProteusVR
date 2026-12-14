@@ -70,7 +70,7 @@ The VR camera combines body yaw, a recentered standing-space origin, tracked hea
 
 The shared bootstrap supplies verified device GUID mappings from [`src/ControllerMappings.cs`](../src/ControllerMappings.cs) before the game's SDL initialization. SDL reads the catalog and then any existing `SDL_GAMECONTROLLERCONFIG` rows, so user mappings take precedence. The catalog is compiled into the launcher. Other devices continue through SDL's built-in mappings and Wuwei's generic joystick path.
 
-Recentering establishes the current head position and horizontal heading as the new reference. Input is gated during menu transitions or loss of focus, with neutral input required before gameplay commands are rearmed.
+Island recentering establishes the current rendered head position and horizontal heading as the new reference. Keyboard F3, the separate gamepad and motion-controller hold detectors, and the rebindable SteamVR action converge on the island renderer's anchor update. At the VR title, F3 and the Sense chord share the existing panel placement operation. Sony's system recenter changes the runtime's standing origin. The app retains its island reference until an in-game recenter. Input is gated during menu transitions or loss of focus, with neutral input required before gameplay commands are rearmed.
 
 See [`vr/GameTracking.cs`](../vr/GameTracking.cs) and [`vr/VrControls.cs`](../vr/VrControls.cs).
 

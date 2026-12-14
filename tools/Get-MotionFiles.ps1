@@ -9,14 +9,17 @@ if ($manifest.action_sets.Count -ne 1 -or $manifest.action_sets[0].name -cne $se
     throw 'Expected one localized game action set.'
 }
 $actions = @{}
+$required = @()
 foreach ($action in $manifest.actions) {
     $path = $action.name
     if ($actions.ContainsKey($path) -or !$labels.$path -or $path -cnotmatch '^/actions/game/in/[a-z]+$') {
         throw "Invalid or unlocalized action $path"
     }
     $actions[$path] = $action.type
+    if ($action.requirement -cne 'optional') { $required += $path }
 }
 
+$prefix = "$set/in/"
 $files = @('actions.json')
 foreach ($binding in $manifest.default_bindings) {
     $type = $binding.controller_type
@@ -36,10 +39,22 @@ foreach ($binding in $manifest.default_bindings) {
                     elseif ($component.Name -ceq 'click') { 'boolean' }
                     else { throw "Invalid component in $file" }
             if ($actions[$output] -cne $kind -or $output -cnotin $actions.Keys) { throw "Invalid $output in $file" }
+            if ($output -cin "${prefix}leftstick","${prefix}rightstick") {
+                $side = if ($output -ceq "${prefix}leftstick") { 'left' } else { 'right' }
+                if ($source.mode -cne 'joystick' -or $source.path -cnotlike "/user/hand/$side/input/*" -or
+                    $component.Name -cne 'click' -or !$source.inputs.position) {
+                    throw "Expected a $side joystick position and click in $file"
+                }
+            }
             $covered[$output] = $true
         }
     }
-    if ($covered.Count -ne $actions.Count) { throw "Incomplete binding in $file" }
+    $stickPages = $covered.ContainsKey("${prefix}leftstick") -and $covered.ContainsKey("${prefix}rightstick")
+    $dedicatedPages = $covered.ContainsKey("${prefix}previous") -and $covered.ContainsKey("${prefix}next")
+    if (($required | Where-Object { !$covered.ContainsKey($_) }) -or
+        !($stickPages -or $dedicatedPages) -or !($stickPages -or $covered.ContainsKey("${prefix}recenter"))) {
+        throw "Incomplete binding in $file"
+    }
     $files += $file
 }
 $files

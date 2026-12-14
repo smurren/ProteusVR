@@ -9,6 +9,7 @@ using Proteus.Game;
 using Proteus.UI;
 using Proteus.World;
 using ProteusVR.OpenVrProbe;
+using SDL2;
 using Tao.OpenGl;
 using Tianxia.Drawing;
 using Valve.VR;
@@ -40,7 +41,7 @@ namespace ProteusVR
             private int handoffs, desktopPresents;
             private bool experimentalRenderer;
             private int expectedSamples;
-            private bool titleDrawn, workerSawSuspension;
+            private bool titleDrawn, workerSawSuspension, recenterKey, checkingTitleRecenter;
             private GenerationOutcome outcome;
             private ManualResetEvent workerEntered, finishWorker;
             private HmdMatrix34_t head = new HmdMatrix34_t { m0 = 1, m5 = 1, m10 = 1 };
@@ -86,6 +87,8 @@ namespace ProteusVR
                         Require(Controls.FilterPad(Pad(Buttons.A), true).IsButtonDown(Buttons.A),
                             "cold title accepts a gamepad immediately");
                         DrawUntilTitleSubmits();
+                        if (width == 32 && outcome == GenerationOutcome.Ready)
+                            CheckTitleRecenter("cold title");
                         GameGl coldTargets = Graphics;
                         if (outcome != GenerationOutcome.Ready)
                             Generate();
@@ -128,6 +131,8 @@ namespace ProteusVR
                 Stub(fixture, typeof(GameWorld), "TickGenerationUntilFinished", "HoldWorker");
                 Stub(fixture, typeof(GameWorld), "PostGeneration", "FinishGeneration");
                 Stub(fixture, typeof(ProteusGame), "Shutdown", "InsideShutdown");
+                fixture.Patch(AccessTools.Method(typeof(KeyboardStateRecorder), "KeyJustPressed",
+                    new[] { typeof(SDL.SDL_Keycode) }), prefix: new HarmonyMethod(typeof(TitleLifecycleSmoke), "KeyJustPressed"));
 
                 Call(title, "SetName", (ProteusGameStateId)1);
                 Call(island, "SetName", (ProteusGameStateId)2);
@@ -204,7 +209,8 @@ namespace ProteusVR
                 try
                 {
                     Gl.glBindFramebuffer(0x8CA8, targets.FramebufferName(index));
-                    ExpectRgb(width / 2, height / 2, 0, (byte)(titleDrawn ? 0 : 255), (byte)(titleDrawn ? 255 : 0));
+                    if (!titleDrawn || !checkingTitleRecenter)
+                        ExpectRgb(width / 2, height / 2, 0, (byte)(titleDrawn ? 0 : 255), (byte)(titleDrawn ? 255 : 0));
                 }
                 finally { Gl.glBindFramebuffer(0x8CA8, previousRead); }
                 submittedTextures[index] = texture.handle.ToInt32();
@@ -296,21 +302,65 @@ namespace ProteusVR
                     Call(game, "PostRender");
                     Require(handoffs == previousHandoffs, "unfocused gameplay keeps its normal compositor path");
                     Set(session, "inputAllowed", true);
-                    var neutral = new MotionSample { Active = 255 };
-                    var pressed = new MotionSample { Active = 255, Recenter = true };
-                    Controls.Sample(Pad(0), neutral, true, true);
-                    Controls.Sample(Pad(0), pressed, true, true);
-                    head.m3 += 0.15f;
-                    island.Render();
-                    Call(game, "PostRender");
-                    Vector3 reference = RigidPose.FromOpenVr(head).Position;
-                    Close(Tracking.ReferencePosition, reference, "motion action uses full island recenter");
-                    Controls.Sample(Pad(0), pressed, true, true);
-                    head.m3 += 0.15f;
-                    island.Render();
-                    Call(game, "PostRender");
-                    Close(Tracking.ReferencePosition, reference, "held motion recenter does not follow the head");
+                    if (width == 32) CheckRecenterSources();
                 }
+            }
+
+            private void CheckRecenterSources()
+            {
+                var initialHead = head;
+                var targetHead = new HmdMatrix34_t { m2 = -1, m3 = -0.4f, m5 = 1, m7 = 1.7f, m8 = 1, m11 = 0.3f };
+                var anchor = RigidPose.FromOpenVr(initialHead);
+                var pose = RigidPose.FromOpenVr(targetHead);
+                var neutral = new MotionSample { Active = 0x7FF };
+                var sticks = neutral;
+                sticks.LeftStick = sticks.RightStick = true;
+                var dedicated = neutral;
+                dedicated.Recenter = true;
+                var eyeOrigin = new Vector3(10, 15, 0.33f);
+                RigidPose keyboard = default(RigidPose);
+                foreach (string source in new[] { "F3", "gamepad chord", "motion chord", "dedicated motion action" })
+                {
+                    Tracking.TryAnchor(anchor);
+                    double now = Get<Stopwatch>(session, "clock").Elapsed.TotalSeconds;
+                    double start = now - 0.7;
+                    Controls.Sample(Pad(0), neutral, true, true, true, start);
+                    Controls.ObserveRecenter(true, start);
+                    Controls.TakeMotionRecenter(true, start);
+                    switch (source)
+                    {
+                        case "F3":
+                            recenterKey = true;
+                            break;
+                        case "gamepad chord":
+                            Controls.Sample(Pad(Buttons.LeftStick | Buttons.RightStick), neutral, true, true, true, start);
+                            Require(!Controls.ObserveRecenter(true, start), "gamepad hold starts before capture");
+                            break;
+                        case "motion chord":
+                            Controls.Sample(Pad(0), sticks, true, true, true, start);
+                            Require(Controls.TakeMotionRecenter(true, start) == null, "motion hold starts before capture");
+                            break;
+                        case "dedicated motion action":
+                            Controls.Sample(Pad(0), dedicated, true, true, true, now);
+                            break;
+                    }
+                    head = targetHead;
+                    island.Render();
+                    Call(game, "PostRender");
+                    recenterKey = false;
+                    Close(Tracking.ReferencePosition, pose.Position, source + " captures the current rendered HMD position");
+                    RigidPose view = Tracking.HeadInWorld(pose, eyeOrigin, Vector3.UnitY);
+                    if (source == "F3") keyboard = view;
+                    Close(view.Position, keyboard.Position, source + " has F3 position");
+                    Close(view.X, keyboard.X, source + " has F3 right basis");
+                    Close(view.Y, keyboard.Y, source + " has F3 up basis");
+                    Close(view.Z, keyboard.Z, source + " has F3 heading");
+                }
+                head = initialHead;
+                Controls.Sample(Pad(0), dedicated, true, true, true, 0);
+                island.Render();
+                Call(game, "PostRender");
+                Close(Tracking.ReferencePosition, pose.Position, "held dedicated action does not follow the head");
             }
 
             private void ReturnToTitle(int visit)
@@ -337,6 +387,56 @@ namespace ProteusVR
                 Require(ReferenceEquals(Graphics, islandTargets) && !ReferenceEquals(titleCapture, pauseCapture) &&
                     titleCapture.Width == Game.GLFramebufferWidth && titleCapture.Height == Game.GLFramebufferHeight,
                     "returned title reuses the valid eye targets and replaces the resized pause capture");
+                if (width == 32 && visit == 1)
+                    CheckTitleRecenter("returned title");
+            }
+
+            private void CheckTitleRecenter(string stage)
+            {
+                bool wasAllowed = Get<bool>(session, "inputAllowed");
+                Set(session, "inputAllowed", true);
+                checkingTitleRecenter = true; // The panel is deliberately moved outside the centre pixel.
+                var original = head;
+                var originalPanel = TitlePanel.ViewFrom(RigidPose.Identity);
+                var target = new HmdMatrix34_t { m2 = -1, m3 = -0.4f, m5 = 1, m7 = 1.7f, m8 = 1, m11 = 0.3f };
+                head = target;
+                recenterKey = true;
+                title.Render();
+                recenterKey = false;
+                RigidPose keyboard = TitlePanel.ViewFrom(RigidPose.Identity);
+                Close(TitlePanel.ViewFrom(RigidPose.FromOpenVr(target)).Position, new Vector3(0, 0, -MenuPanel.Distance),
+                    stage + ": F3 centers the panel in front of the current head");
+
+                head = original;
+                recenterKey = true;
+                title.Render();
+                recenterKey = false;
+                var neutral = new MotionSample { Active = 0x71F };
+                var sticks = neutral;
+                sticks.LeftStick = sticks.RightStick = true;
+                Controls.Sample(Pad(0), neutral, true, false, false, 0);
+                title.Render();
+                var pressed = Controls.Sample(Pad(0), sticks, true, false, false, 0);
+                head = target;
+                title.Render();
+                Close(TitlePanel.ViewFrom(RigidPose.Identity).Position, originalPanel.Position,
+                    stage + ": the first stick sample does not recenter");
+                Thread.Sleep((int)(VrControls.RecenterHoldSeconds * 1000) + 40);
+                title.Render();
+                RigidPose motion = TitlePanel.ViewFrom(RigidPose.Identity);
+                Close(motion.Position, keyboard.Position, stage + ": the hold uses F3's panel position");
+                Close(motion.X, keyboard.X, stage + ": the hold uses F3's panel right basis");
+                Close(motion.Y, keyboard.Y, stage + ": the hold uses F3's panel up basis");
+                Close(motion.Z, keyboard.Z, stage + ": the hold uses F3's panel heading");
+                head = original;
+                title.Render();
+                Close(TitlePanel.ViewFrom(RigidPose.Identity).Position, keyboard.Position,
+                    stage + ": the held chord does not follow the head");
+                var released = Controls.Sample(Pad(0), neutral, true, false, false, 0);
+                foreach (Buttons button in new[] { Buttons.LeftShoulder, Buttons.RightShoulder })
+                    Require(!pressed.IsButtonDown(button) && !released.IsButtonDown(button), stage + ": the chord does not page");
+                checkingTitleRecenter = false;
+                Set(session, "inputAllowed", wasAllowed);
             }
 
             private void DrawUntilTitleSubmits()
@@ -382,6 +482,12 @@ namespace ProteusVR
             private void SwitchTo(GameState state) { Call(states, "Transition", state.Name); }
 
             private static bool SkipBody() { return false; }
+
+            private static bool KeyJustPressed(SDL.SDL_Keycode __0, ref bool __result)
+            {
+                __result = current.recenterKey && __0 == SDL.SDL_Keycode.SDLK_F3;
+                return false;
+            }
 
             private static bool PresentStockWindow()
             {
