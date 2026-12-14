@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)] [string] $GameDirectory,
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')] [string] $Version = '1.0.0',
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')] [string] $Version = '1.1.0',
     [switch] $ForTesting
 )
 
@@ -189,6 +189,7 @@ $inputs += @($motionFiles | ForEach-Object { "input/$_" })
 $inputHashes = [ordered]@{}
 foreach ($file in $inputs | Sort-Object) { $inputHashes[$file] = (Get-FileHash -LiteralPath (Join-Path $root $file)).Hash }
 $provenance = [ordered]@{
+    version = $Version
     sourceRevision = $revision
     cleanCheckout = $status.Count -eq 0
     privateTest = [bool] $ForTesting

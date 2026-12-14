@@ -1,10 +1,10 @@
-ProteusVR 1.0.0 for Windows
+ProteusVR 1.1.0 for Windows
 
 ProteusVR is an unofficial VR mod for Proteus. You need Steam Proteus build
 26897856, 64-bit Windows 11, .NET Framework 4.8 or 4.8.1, and a headset set
 up and working with SteamVR.
 
-1. Extract the entire ProteusVR-1.0.0-windows.zip archive to a writable
+1. Extract the entire ProteusVR-1.1.0-windows.zip archive to a writable
    folder outside Steam and Program Files. Allow about 110 MiB of free space.
 2. Start SteamVR and make sure it recognizes your headset.
 3. Launch ProteusVR.exe from the extracted folder. The first launch verifies
@@ -20,48 +20,55 @@ If file verification fails, use Proteus > Properties > Installed Files >
 Verify integrity of game files in Steam, then check that the installed build
 is supported.
 
-Keep the game window focused. Play with mouse and keyboard, a compatible
-gamepad or SteamVR motion controllers (experimental).
+What's new in v1.1.0
+
+- Native support for PS4 (DualShock 4) and PS5 (DualSense) controllers.
+- SteamVR motion controller support, tested with PS VR2 Sense.
+- Default controller bindings for eight additional VR controller families.
+- Customizable VR controller bindings through SteamVR.
+
+Mouse, keyboard, and Xbox controller support are still available. Gamepad
+support was tested with Xbox Elite Series 2, DualShock 4, and DualSense.
+The other VR controller families await physical testing. Community testing
+and feedback are welcome.
+
+Controls
+
+Keep the game window focused.
 
 SteamVR controllers: Point or move with the left stick. Turn and look with
 the right stick. Click the sticks to change options pages. Release controls
 after loading, switching menus or closing the dashboard. Use Back to leave
 a submenu or hold it during gameplay to return to the title.
 
-Controller             Confirm     Menu        Back        Recenter
-PS VR2 Sense (Sony)    Cross       Options tap Triangle    Hold L3 + R3
-Touch/Pico/Cosmos      A           B           Y           X
-Vive Focus 3           A           B           Y           X
-Valve Index            Right A     Right B     Left B      Left A
-Steam Frame            A           B           D-pad down  View
-Vive wands / WMR       R trigger   R menu      L trigger   L menu
+Controller                Confirm        Island Menu         Back           Recenter
+PS VR2 Sense              Cross          Options tap/Circle  Triangle       Hold L3 + R3
+Meta Quest/Oculus Touch   A              B                   Y              X
+Valve Index               Right A        Right B             Left B         Left A
+Steam Frame               A              B                   D-pad down     View
+HTC Vive wands            Right trigger  Right menu          Left trigger   Left menu
+HTC Vive Cosmos           A              B                   Y              X
+HTC Vive Focus 3          A              B                   Y              X
+Windows Mixed Reality     Right trigger  Right menu          Left trigger   Left menu
+Pico                      A              B                   Y              X
 
-PS VR2 Sense passed physical acceptance with Sony's official PC driver,
-including title and island recentering, Options tap, and native Options hold.
-The eight other defaults passed static checks and await community
-hardware confirmation.
-Physically tested gamepads are Xbox Elite Series 2, DualShock 4 and
-DualSense. Both PlayStation gamepads passed over USB and Bluetooth.
+On PS VR2 Sense, hold L3 + R3 for about 0.65 seconds to recenter the title
+screen or island view. Tap and release Options within 350 ms to open or
+close the island menu, or press Circle. Hold Options for the headset's
+normal recentering function. Press PS to open the SteamVR dashboard.
+Individual stick clicks change options pages on release.
 
-On Sense, hold both stick clicks (L3 + R3) for about 0.65 seconds to
-reposition the VR title panel or recenter the island view, as with F3.
-Release Options within 350 ms to toggle the island menu. Circle also
-toggles the menu. Hold Options until Sony resets the headset's line of
-sight. PS opens the SteamVR dashboard. Individual stick clicks change
-options pages on release. Square is available for custom bindings.
-The dedicated Recenter action remains rebindable in SteamVR.
-
-Wands use trackpad touch instead of sticks. Lift your thumbs to stop.
-Wands and WMR use grips for options pages. If a binding needs adjustment,
-use the running application's SteamVR binding editor. Keep the packaged
-JSON files unchanged.
-If input files fail verification, extract the ZIP into a fresh folder.
+Vive wands use the trackpads for movement and turning. Lift your thumbs to
+stop. Vive wands and Windows Mixed Reality controllers use grips for options
+pages. Customize controller bindings through SteamVR while ProteusVR is
+running. If the packaged bindings fail verification, extract the ZIP into
+a fresh folder.
 
 Report compatibility at https://github.com/smurren/ProteusVR/issues.
-Include controller, connection, headset, SteamVR and driver versions,
-whether defaults worked, and any action and button changed. Live checks
-for personal binding persistence, community publishing, relocation,
-and extended mixed input or controller reconnect behavior are deferred.
+Include your headset, controller, how it is connected, and which bindings
+worked or needed changes. The VR controller guide has more compatibility
+details and reporting tips.
+https://github.com/smurren/ProteusVR/blob/v1.1.0/docs/motion-input.md
 
 Mouse and keyboard (defaults): W/A/S/D moves, and moving the mouse turns.
 Hold the left mouse button to move forward or the right mouse button to

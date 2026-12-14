@@ -32,7 +32,7 @@ git clone https://github.com/smurren/ProteusVR.git
 Set-Location ProteusVR
 ```
 
-To reproduce a particular published version, use its matching release tag. The examples below use version `1.0.0`.
+To reproduce a published version, use its matching release tag and the build guide from that revision. The examples below use `1.1.0`.
 
 Run the remaining commands from the root of this checkout unless stated otherwise. Keep all downloaded dependencies, copied game files, compiled binaries and logs under `local/`. This directory is ignored by Git.
 
@@ -80,15 +80,15 @@ This workflow builds a portable ZIP just like the public release. It requires a 
 
 ```powershell
 $stock = (Resolve-Path -LiteralPath (Read-Host 'Full path to the Steam Proteus installation')).Path
-$zip = .\tools\Package-Release.ps1 -Version 1.0.0 -GameDirectory $stock
+$zip = .\tools\Package-Release.ps1 -Version 1.1.0 -GameDirectory $stock
 ```
 
-The script compiles ProteusVR, verifies the pinned inputs and creates `ProteusVR-1.0.0-windows.zip` under `local/release/`. It returns the ZIP's full path in `$zip` and writes a SHA-256 checksum and a build record beside it. The original Steam installation is used only as a source of game references and verification data.
+The script compiles ProteusVR, verifies the pinned inputs and creates `ProteusVR-1.1.0-windows.zip` under `local/release/`. It returns the ZIP's full path in `$zip` and writes a SHA-256 checksum and a build record beside it. The original Steam installation is used only as a source of game references and verification data.
 
 3. Extract the generated ZIP into a new folder. For example, use the following commands in the same PowerShell session:
 
 ```powershell
-$dest = Join-Path (Get-Location).Path 'local\play\ProteusVR-1.0.0'
+$dest = Join-Path (Get-Location).Path 'local\play\ProteusVR-1.1.0'
 if (Test-Path -LiteralPath $dest) { throw 'Choose a new extraction folder.' }
 Expand-Archive -LiteralPath $zip -DestinationPath $dest -ErrorAction Stop
 ```
@@ -166,7 +166,9 @@ The probe builds locally against the verified x86 SDL and Wuwei binaries. It cop
 
 The tested DualShock 4 (`4c05cc09000000000000504944564944`) and DualSense (`4c05e60c000000000000504944564944`) each reported the same SDL GUID and required input bindings over USB and Bluetooth. The catalog has one row per GUID.
 
-Native VR acceptance on the production-equivalent portable build passed for both tested controllers over USB and Bluetooth and for the Xbox Elite Series 2. The maintainer verified title and island gameplay, recentering, reconnects, multiple-controller handling, focus recovery, clean exit, and production visual quality and performance. SteamVR handles dashboard navigation separately through its own controller support and bindings.
+Native VR testing on the production-equivalent portable build passed for PS4 (DualShock 4) and PS5 (DualSense) controllers over USB and Bluetooth and for Xbox Elite Series 2. The maintainer verified title and island gameplay, recentering, reconnects, multiple-controller handling, focus recovery, clean exit, and production visual quality and performance. SteamVR handles dashboard navigation separately through its own controller support and bindings. [VR controller guide](motion-input.md)
+
+The maintainer also verified the original flat-mode game launched through Steam with keyboard and mouse and an Xbox Elite Series 2.
 
 With the game closed, disconnect the USB cable and connect only the Bluetooth controller under test. Run one capture per controller. Use `dualshock4` or `dualsense` for `$model` and substitute your isolated game folder if needed.
 

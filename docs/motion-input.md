@@ -1,6 +1,8 @@
-# SteamVR motion input
+# VR controller guide
 
-The maintainer physically accepted the final controls on **PS VR2 Sense with Sony's official PC driver** using the production-equivalent portable build. The eight other motion-controller defaults passed static checks and await community hardware confirmation. The preceding physical gamepad checkpoint covers Xbox Elite Series 2, DualShock 4 (USB and Bluetooth), and DualSense (USB and Bluetooth). Conventional gamepads and mapping overrides use SDL.
+ProteusVR v1.1.0 adds SteamVR motion controller support and includes default bindings for PS VR2 Sense and eight additional VR controller families. With ProteusVR running, select it in SteamVR's controller binding editor to change the layout. The published v1.0.0 package predates motion controller support.
+
+Physical VR motion controller testing covered **PS VR2 Sense with Sony's official PC driver**. The other eight defaults passed static binding and installed-profile checks and await physical testing. Gamepad testing covered Xbox Elite Series 2, PS4 (DualShock 4) over USB and Bluetooth, and PS5 (DualSense) over USB and Bluetooth. [Custom SDL mapping instructions](build.md#use-a-custom-mapping-with-the-portable-launcher)
 
 ## Final Sense acceptance
 
@@ -50,7 +52,7 @@ ProteusVR reads the ordinary SteamVR click level through an optional short-tap a
 
 ## Deferred validation
 
-Live validation of these scenarios is deferred beyond this development checkpoint:
+The following scenarios still need live validation.
 
 - Personal SteamVR binding persistence across launches and portable relocation, and community binding publishing for the generated application key.
 - Extended mixed input with a gamepad and motion controllers, including overlapping actions and independent neutral recovery.
