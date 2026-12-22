@@ -47,12 +47,13 @@ namespace ProteusVR
 
         private static int Run(string[] args)
         {
-            if (args.Length == 1 && args[0] == "--sun-interaction")
+            if (args.Length == 1 && (args[0] == "--sun-interaction" || args[0] == "--environment-interactions"))
             {
                 using (var game = new GameVr(new ProbeLog("VrSun.log"), 0.5f, desktopTitle: false))
                 {
                     game.InstallPatches();
                     TestSunInteraction(game);
+                    if (args[0] == "--environment-interactions") TestEnvironmentalInteractions(game);
                     Console.WriteLine("Sun interaction regression passed.");
                 }
                 return 0;
@@ -156,8 +157,9 @@ namespace ProteusVR
                     herbs.Verify();
                 }
                 TestSunInteraction(game);
+                TestEnvironmentalInteractions(game);
                 var methods = Harmony.GetAllPatchedMethods();
-                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 36,
+                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 42,
                     "all runtime patches installed against original game binaries");
                 TestControlHooks(game);
                 TestCanopyDraw(game);

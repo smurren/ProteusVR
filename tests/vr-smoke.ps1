@@ -50,7 +50,7 @@ if ($LargeAddressAware) {
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Numerics.dll "/r:$assembly" "/r:$(Join-Path $fixture '0Harmony.dll')" `
     (Join-Path $root 'openvr\Desktop.cs') (Join-Path $PSScriptRoot 'VrSmoke.cs') (Join-Path $PSScriptRoot 'HerbSmoke.cs') `
     (Join-Path $PSScriptRoot 'TitleLifecycleSmoke.cs') (Join-Path $PSScriptRoot 'CloudSmoke.cs') `
-    (Join-Path $PSScriptRoot 'MotionSmoke.cs')
+    (Join-Path $PSScriptRoot 'MotionSmoke.cs') (Join-Path $PSScriptRoot 'EnvironmentalSmoke.cs')
 if ($LASTEXITCODE -ne 0) { throw "VR fixture compilation failed ($LASTEXITCODE)." }
 if ($LargeAddressAware) {
     & (Join-Path $root 'tools\Copy-LargeAddressAware.ps1') -Source $compilerOutput -Destination $exe

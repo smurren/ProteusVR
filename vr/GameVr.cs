@@ -115,6 +115,7 @@ namespace ProteusVR
         private bool awaitingTransitionSubmit;
         private RigidPose trackingHead;
         private Vector3f? interactionForward;
+        private Vector3 interactionHorizontalForward;
         private readonly Action<EVREventType> focusEvent;
         private double nextSample, firstSubmit, lastSubmit, cpuMs, waitMs, pausedSince = -1;
         private bool skipDesktopSwap, stereoDrewThisFrame, closed;
@@ -415,6 +416,17 @@ namespace ProteusVR
             Patch(celestialBody, "DrawBillboard", prefix: "CentreCelestialBillboardOnEye");
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialSphere", true), "UpdateSunEffects",
                 transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedSunDirection"));
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Aurora", true), "DoAudioCues",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedPitch"));
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.MeteorDispenser", true), "Update",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedForward"));
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.GuideThing", true), "CalcPlayerLookFactor",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedHorizontal"));
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.VignetteManager", true), "GetLookAtVolume",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedHorizontal"));
+            Patch(typeof(PlayerObject), "CheckTowerTeleport", arguments: new[] { typeof(WorldObject) },
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedTowerDirection"));
+            Patch(typeof(PlayerObject), "DoTowerTeleport", prefix: "TowerTravelPrefix");
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.SeasonTransitionGate", true), "DrawSparks", transpiler: randomCalls);
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Frog", true), "Draw", transpiler: randomCalls);
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Lovebird", true), "DrawTail", transpiler: randomCalls);
@@ -533,8 +545,63 @@ namespace ProteusVR
 
         private static Vector3f SunViewingDirection(Vector3f target, Vector3f position)
         {
-            return active != null && !active.closed && active.interactionForward.HasValue
+            return HasInteractionDirection()
                 ? active.interactionForward.Value : target - position;
+        }
+
+        private static bool HasInteractionDirection()
+        {
+            return active != null && !active.closed && active.interactionForward.HasValue;
+        }
+
+        private static IEnumerable<CodeInstruction> UseTrackedForward(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(PlayerObject), "CamDir"),
+                AccessTools.Method(typeof(GameVr), "InteractionForward"));
+        }
+
+        private static IEnumerable<CodeInstruction> UseTrackedHorizontal(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(PlayerObject), "AheadVec"),
+                AccessTools.Method(typeof(GameVr), "InteractionHorizontal"));
+        }
+
+        private static IEnumerable<CodeInstruction> UseTrackedPitch(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceCall(instructions, AccessTools.PropertyGetter(typeof(WorldObject), "HeadTiltAngle"),
+                AccessTools.Method(typeof(GameVr), "InteractionPitch"));
+        }
+
+        private static IEnumerable<CodeInstruction> UseTrackedTowerDirection(IEnumerable<CodeInstruction> instructions)
+        {
+            return UseTrackedPitch(UseTrackedHorizontal(instructions));
+        }
+
+        private static Vector3f InteractionForward(PlayerObject player)
+        {
+            return HasInteractionDirection() ? active.interactionForward.Value : player.CamDir;
+        }
+
+        private static Vector3f InteractionHorizontal(PlayerObject player)
+        {
+            return HasInteractionDirection() ? ToGame(active.interactionHorizontalForward) : player.AheadVec;
+        }
+
+        private static float InteractionPitch(WorldObject player)
+        {
+            if (!HasInteractionDirection()) return player.HeadTiltAngle;
+            Vector3f forward = active.interactionForward.Value;
+            double horizontal = Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y);
+            // Stock camera Z is atan(HeadTiltAngle) with a unit horizontal vector.
+            // Clamp the slope before inverting it, including at vertical headset poses.
+            double slope = forward.Z / Math.Max(horizontal, 0.000001);
+            return (float)Math.Tan(Math.Max(Math.Atan(-1.5f), Math.Min(Math.Atan(1.57f), slope)));
+        }
+
+        private static bool TowerTravelPrefix()
+        {
+            // Skip the travel routine itself during interruptions so its latch is preserved.
+            return active == null || active.closed || (CanSteer() && HasInteractionDirection());
         }
 
         private static Vector3f CloudToViewer(Vector3f cameraPosition, Vector3f cloudPosition)
@@ -1593,7 +1660,7 @@ namespace ProteusVR
                 log.Write("Full VR recenter via {0} | tracking reference XYZ(m) previous={1} new={2} | avatar eye height={3:F4} | virtual eye XYZ={4} forward={5}",
                     recenterSource, previousReference.HasValue ? previousReference.Value.ToString() : "unset",
                     tracking.ReferencePosition, eyeLevel, centre.Position, -centre.Z);
-            Vector3 horizontalForward = GameTracking.HorizontalForward(centre);
+            Vector3 horizontalForward = interactionHorizontalForward;
             bool inWindow = benchmark != null && benchmark.Active;
             bool tracing = stallTrace != null && stallTrace.Collecting;
             if (inWindow || tracing)
@@ -1693,6 +1760,7 @@ namespace ProteusVR
             // The next simulation update uses this actual rendered heading, including
             // the current body yaw and any recenter applied for this pair.
             interactionForward = ToGame(-centre.Z);
+            interactionHorizontalForward = GameTracking.HorizontalForward(centre);
             return centre;
         }
 
