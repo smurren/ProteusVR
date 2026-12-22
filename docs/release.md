@@ -21,18 +21,18 @@ From the repository root in Windows PowerShell:
 
 ```powershell
 $stock = Read-Host 'Full path to the supported Steam Proteus installation'
-$zip = .\tools\Package-Release.ps1 -Version 1.1.0 -GameDirectory $stock
+$zip = .\tools\Package-Release.ps1 -Version 1.1.1 -GameDirectory $stock
 ```
 
-Pass the **original Steam game folder**. The packager reads it for references and hashes. Run the public build from the finalized, clean v1.1.0 source revision. The `-ForTesting` switch is reserved for private rehearsals and produces `ProteusVR-1.1.0-test-windows.zip`.
+Pass the **original Steam game folder**. The packager reads it for references and hashes. Run the public build from the finalized, clean v1.1.1 source revision. The `-ForTesting` switch is reserved for private rehearsals and produces `ProteusVR-1.1.1-test-windows.zip`.
 
 The packager compiles the mod, checks its dependencies and creates the release artifacts in a generated directory under `local/release/`:
 
 | Artifact | Purpose |
 | --- | --- |
-| `ProteusVR-1.1.0-windows.zip` | Downloadable player package |
-| `ProteusVR-1.1.0-windows.zip.sha256` | Detached SHA-256 checksum |
-| `ProteusVR-1.1.0-windows.zip.build.json` | Release version, source revision, build inputs, compiler and dependency provenance |
+| `ProteusVR-1.1.1-windows.zip` | Downloadable player package |
+| `ProteusVR-1.1.1-windows.zip.sha256` | Detached SHA-256 checksum |
+| `ProteusVR-1.1.1-windows.zip.build.json` | Release version, source revision, build inputs, compiler and dependency provenance |
 
 Keep generated artifacts outside version control. The build record must identify the exact committed source revision used for the release.
 
@@ -51,7 +51,7 @@ $prepared = .\tests\portable-release.ps1 -Archive $zip -GameDirectory $stock
 .\tests\audio-smoke.ps1 -LargeAddressAware
 ```
 
-Run these serially. The portable test needs Windows to be able to discover the Steam installation passed in `$stock`. It checks archive integrity, preparation and reuse, recovery, removal, production defaults and original game integrity. The remaining fixtures check the 32-bit LAA bootstrap, silent audio, rendering and graphics fallbacks. The VR fixture uses a stand-in compositor and requires a working desktop OpenGL context.
+Run these serially. The portable test needs Windows to be able to discover the Steam installation passed in `$stock`. It checks archive integrity, preparation and reuse, recovery, removal, production defaults and original game integrity. The remaining fixtures check the 32-bit LAA bootstrap, silent audio, environmental interactions, rendering and graphics fallbacks. The VR fixture uses a stand-in compositor and requires a working desktop OpenGL context.
 
 ### Archive and provenance checklist
 
@@ -63,7 +63,7 @@ Run these serially. The portable test needs Windows to be able to discover the S
   Get-FileHash -LiteralPath $zip -Algorithm SHA256
   ```
 
-- [ ] The build record identifies version `1.1.0`, the intended release commit, a clean checkout, and `privateTest: false`. Its source input hashes match that commit.
+- [ ] The build record identifies version `1.1.1`, the intended release commit, a clean checkout, and `privateTest: false`. Its source input hashes match that commit.
 - [ ] The pinned Harmony and OpenVR inputs match, and the Valve loader retains its upstream Authenticode signature.
 - [ ] The locally built binaries contain no machine-specific debug paths. The portable fixture includes a PE debug-directory check.
 - [ ] No original game assets, private diagnostics or personal information are included in the archive or any build record intended for publication.
@@ -73,15 +73,17 @@ Run these serially. The portable test needs Windows to be able to discover the S
 
 Extract the release ZIP into a fresh writable directory, start SteamVR and launch `ProteusVR.exe` without arguments. Verify first-run preparation, title and gameplay presentation, audio, gamepad controls, recentering, visual quality and normal shutdown. Check that a subsequent launch can reuse the prepared game copy.
 
+For v1.1.1, development headset testing directly confirmed the sun and tower interactions. A directional sky-audio response was observed during simultaneous aurora and meteor activity, and spirit guide behavior appeared correct during a moving encounter. Deterministic [environmental interaction fixtures](../tests/EnvironmentalSmoke.cs) verify the individual directional calculations, including vignette effects and tower latch behavior. Check independent head movement and body-relative locomotion during the release headset check.
+
 For v1.1.0, physical motion controller testing covered PS VR2 Sense. The eight additional controller families have default bindings and await physical testing. Keep live results distinct from automated fixture coverage. Minimum hardware requirements and broader SteamVR compatibility remain open. [Compatibility and known issues](../README.md#compatibility-and-known-issues) · [VR controller guide](motion-input.md)
 
 ### Publish
 
-Use the [v1.1.0 release notes](../release/notes-v1.1.0.md) and point the `v1.1.0` tag at the exact source revision used to build the ZIP. Attach the Windows ZIP, detached SHA-256 file, and reviewed build record. GitHub supplies matching source archives from the tag. Check that the build record contains only relative source paths and public build metadata before uploading it.
+Use the [v1.1.1 release notes](../release/notes-v1.1.1.md) and point the `v1.1.1` tag at the exact source revision used to build the ZIP. Attach the Windows ZIP, detached SHA-256 file, and reviewed build record. GitHub supplies matching source archives from the tag. Check that the build record contains only relative source paths and public build metadata before uploading it.
 
 ## Portable payload
 
-The v1.1.0 package contains 21 files. The packager uses an explicit file list, and the portable regression test checks the archive against that list.
+The v1.1.1 package contains 21 files. The packager uses an explicit file list, and the portable regression test checks the archive against that list.
 
 | File | Purpose |
 | --- | --- |

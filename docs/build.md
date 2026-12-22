@@ -32,7 +32,7 @@ git clone https://github.com/smurren/ProteusVR.git
 Set-Location ProteusVR
 ```
 
-To reproduce a published version, use its matching release tag and the build guide from that revision. The examples below use `1.1.0`.
+To reproduce a published version, use its matching release tag and the build guide from that revision. The examples below use `1.1.1`.
 
 Run the remaining commands from the root of this checkout unless stated otherwise. Keep all downloaded dependencies, copied game files, compiled binaries and logs under `local/`. This directory is ignored by Git.
 
@@ -80,15 +80,15 @@ This workflow builds a portable ZIP just like the public release. It requires a 
 
 ```powershell
 $stock = (Resolve-Path -LiteralPath (Read-Host 'Full path to the Steam Proteus installation')).Path
-$zip = .\tools\Package-Release.ps1 -Version 1.1.0 -GameDirectory $stock
+$zip = .\tools\Package-Release.ps1 -Version 1.1.1 -GameDirectory $stock
 ```
 
-The script compiles ProteusVR, verifies the pinned inputs and creates `ProteusVR-1.1.0-windows.zip` under `local/release/`. It returns the ZIP's full path in `$zip` and writes a SHA-256 checksum and a build record beside it. The original Steam installation is used only as a source of game references and verification data.
+The script compiles ProteusVR, verifies the pinned inputs and creates `ProteusVR-1.1.1-windows.zip` under `local/release/`. It returns the ZIP's full path in `$zip` and writes a SHA-256 checksum and a build record beside it. The original Steam installation is used only as a source of game references and verification data.
 
 3. Extract the generated ZIP into a new folder. For example, use the following commands in the same PowerShell session:
 
 ```powershell
-$dest = Join-Path (Get-Location).Path 'local\play\ProteusVR-1.1.0'
+$dest = Join-Path (Get-Location).Path 'local\play\ProteusVR-1.1.1'
 if (Test-Path -LiteralPath $dest) { throw 'Choose a new extraction folder.' }
 Expand-Archive -LiteralPath $zip -DestinationPath $dest -ErrorAction Stop
 ```
@@ -218,7 +218,7 @@ The following tests are useful when making code changes. They are not required m
 | Audio smoke | Stock SDL mixer behavior using silent disk and dummy drivers |
 | Controller mappings | Bundled x86 SDL registration, user override precedence and stock mapping behavior |
 | Motion bindings | Action names, requirements, localization, source modes, output types and complete gameplay coverage for each default |
-| VR smoke | Tracking, input, lifecycle, full-size stereo targets, multisampling and fallbacks |
+| VR smoke | Tracking, input, environmental interactions, lifecycle, full-size stereo targets, multisampling and fallbacks |
 
 Add `-InstalledProfiles` to the motion bindings test to compare defaults with local SteamVR driver profiles, SteamVR Home and Sony's PC driver. This optional read-only check requires all those reference files. See [motion input](motion-input.md) for physical acceptance and driver differences.
 

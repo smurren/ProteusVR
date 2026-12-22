@@ -1,10 +1,10 @@
-ProteusVR 1.1.0 for Windows
+ProteusVR 1.1.1 for Windows
 
 ProteusVR is an unofficial VR mod for Proteus. You need Steam Proteus build
 26897856, 64-bit Windows 11, .NET Framework 4.8 or 4.8.1, and a headset set
 up and working with SteamVR.
 
-1. Extract the entire ProteusVR-1.1.0-windows.zip archive to a writable
+1. Extract the entire ProteusVR-1.1.1-windows.zip archive to a writable
    folder outside Steam and Program Files. Allow about 110 MiB of free space.
 2. Start SteamVR and make sure it recognizes your headset.
 3. Launch ProteusVR.exe from the extracted folder. The first launch verifies
@@ -20,12 +20,15 @@ If file verification fails, use Proteus > Properties > Installed Files >
 Verify integrity of game files in Steam, then check that the installed build
 is supported.
 
-What's new in v1.1.0
+What's new in v1.1.1
 
-- Native support for PS4 (DualShock 4) and PS5 (DualSense) controllers.
-- SteamVR motion controller support, tested with PS VR2 Sense.
-- Default controller bindings for eight additional VR controller families.
-- Customizable VR controller bindings through SteamVR.
+- Fixed environmental interactions that previously ignored headset tracking.
+- Looking at the sun now triggers its original glare and sound effects.
+- Aurora, meteor and spirit guide sounds now respond to where you're
+  looking.
+- Ghost dust and other directional environmental effects now respond to
+  head movement.
+- Tower teleportation now responds to your physical viewing direction.
 
 Mouse, keyboard, and Xbox controller support are still available. Gamepad
 support was tested with Xbox Elite Series 2, DualShock 4, and DualSense.
@@ -36,8 +39,11 @@ Controls
 
 Keep the game window focused.
 
-SteamVR controllers: Point or move with the left stick. Turn and look with
-the right stick. Click the sticks to change options pages. Release controls
+Movement follows your character's facing direction. Look around independently
+with your headset to experience directional environmental effects.
+
+SteamVR controllers: Point or move with the left stick. Turn with the
+right stick. Click the sticks to change options pages. Release controls
 after loading, switching menus or closing the dashboard. Use Back to leave
 a submenu or hold it during gameplay to return to the title.
 
@@ -68,7 +74,7 @@ Report compatibility at https://github.com/smurren/ProteusVR/issues.
 Include your headset, controller, how it is connected, and which bindings
 worked or needed changes. The VR controller guide has more compatibility
 details and reporting tips.
-https://github.com/smurren/ProteusVR/blob/v1.1.0/docs/motion-input.md
+https://github.com/smurren/ProteusVR/blob/v1.1.1/docs/motion-input.md
 
 Mouse and keyboard (defaults): W/A/S/D moves, and moving the mouse turns.
 Hold the left mouse button to move forward or the right mouse button to

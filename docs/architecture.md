@@ -66,7 +66,7 @@ Main components: [`openvr/VrSession.cs`](../openvr/VrSession.cs) for runtime pos
 
 ### Head tracking and controller input
 
-The VR camera combines body yaw, a recentered standing-space origin, tracked headset rotation and translation, and the eye offsets. The gamepad controls locomotion and body rotation independently of the headset view. Stock input and interaction rules remain in place.
+The VR camera combines body yaw, a recentered standing-space origin, tracked headset rotation and translation, and the eye offsets. Movement and conventional turning remain body-relative, with independent headset movement. Stock input and gameplay rules remain in place.
 
 The shared bootstrap supplies verified device GUID mappings from [`src/ControllerMappings.cs`](../src/ControllerMappings.cs) before the game's SDL initialization. SDL reads the catalog and then any existing `SDL_GAMECONTROLLERCONFIG` rows, so user mappings take precedence. The catalog is compiled into the launcher. Other devices continue through SDL's built-in mappings and Wuwei's generic joystick path.
 
@@ -75,6 +75,25 @@ Island recentering establishes the current rendered head position and horizontal
 See [`vr/GameTracking.cs`](../vr/GameTracking.cs) and [`vr/VrControls.cs`](../vr/VrControls.cs).
 
 The integrated VR session registers [SteamVR actions](../input/actions.json) at startup. [MotionInput](../openvr/MotionInput.cs) produces one sample at the original Player One read. The two sources rearm independently and share stock gamepad semantics. See [motion controller integration](motion-input.md) for the input audit, driver evidence and acceptance procedure.
+
+### Headset-directed environmental interactions
+
+In v1.1.1, `GameVr.TrackWorldHead` retains the world-space forward and horizontal directions from the existing stereo head pose, including the tracking reference and current body yaw. The next simulation update uses these directions. The forward value marks validity and is cleared after the update, before acquiring the next render pose, on tracking-origin changes and on island exit. This reuses the existing OpenVR pose acquisition.
+
+Targeted Harmony substitutions supply the appropriate direction to the six original calculations. See [GameVr](../vr/GameVr.cs).
+
+| Interaction | Original method | Direction |
+| --- | --- | --- |
+| Sun glare and audio | `CelestialSphere.UpdateSunEffects` | Full 3D |
+| Aurora audio | `Aurora.DoAudioCues` | Equivalent pitch |
+| Meteor audio | `MeteorDispenser.Update` | Full 3D |
+| Spirit guide audio | `GuideThing.CalcPlayerLookFactor` | Horizontal |
+| Ghost dust and spirit vignette effects | `VignetteManager.GetLookAtVolume` | Horizontal |
+| Tower teleportation | `PlayerObject.CheckTowerTeleport` | Horizontal and equivalent pitch |
+
+Equivalent pitch inverts the stock camera's slope calculation and clamps to the original internal limits, including at vertical headset poses. The stock angular thresholds, distance requirements, environmental conditions, audio curves and simulation cadence are preserved. Body-relative movement, wildlife behavior, authored cameras and the original flat-game path continue to use stock state.
+
+Audio and visual checks fall back to the stock direction when tracked orientation is unavailable. In active VR, `PlayerObject.DoTowerTeleport` is suspended during tracking or gameplay input interruptions to preserve the original travel latch. Existing recentering and stereo camera state restoration remain in place.
 
 ### Title, menus and scene transitions
 

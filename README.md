@@ -11,12 +11,13 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 - Automatic first-run game preparation.
 - No modifications to the original game installation.
 
-## What's New in v1.1.0
+## What's New in v1.1.1
 
-- Added native support for PS4 (DualShock 4) and PS5 (DualSense) controllers.
-- Added SteamVR motion controller support, tested with PS VR2 Sense.
-- Included default controller bindings for eight additional VR controller families.
-- Customizable VR controller bindings through SteamVR.
+- Fixed environmental interactions that previously ignored headset tracking.
+- Looking at the sun now triggers its original glare and sound effects.
+- Aurora, meteor and spirit guide sounds now respond to where you're looking.
+- Ghost dust and other directional environmental effects now respond to head movement.
+- Tower teleportation now responds to your physical viewing direction.
 
 ## Requirements
 
@@ -28,7 +29,7 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 
 ## Installation
 
-1. Download `ProteusVR-1.1.0-windows.zip` from the [latest release](https://github.com/smurren/ProteusVR/releases/latest).
+1. Download `ProteusVR-1.1.1-windows.zip` from the [latest release](https://github.com/smurren/ProteusVR/releases/latest).
 2. Extract the entire ZIP into a writable folder outside your Steam installation and Program Files.
 3. Start SteamVR and make sure your headset is ready.
 4. Launch `ProteusVR.exe`.
@@ -42,6 +43,8 @@ No compilation or additional mod manager is required.
 ## Controls
 
 Play with mouse and keyboard, a compatible gamepad, or SteamVR motion controllers. Keep the game window focused.
+
+Movement follows your character's facing direction. Look around independently with your headset to experience directional environmental effects.
 
 ### Mouse, Keyboard and Gamepad
 
@@ -58,7 +61,7 @@ Look straight ahead to recenter. The game's options include mouse look and alter
 
 ### VR Motion Controllers
 
-Use the left stick to move or point in menus and the right stick to turn or look up and down. Use Back to leave a submenu, or hold Back on the island to return to the title screen.
+Use the left stick to move or point in menus and the right stick to turn. Use Back to leave a submenu, or hold Back on the island to return to the title screen.
 
 The following default controller bindings are included:
 

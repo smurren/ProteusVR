@@ -1,6 +1,6 @@
 # VR controller guide
 
-ProteusVR v1.1.0 adds SteamVR motion controller support and includes default bindings for PS VR2 Sense and eight additional VR controller families. With ProteusVR running, select it in SteamVR's controller binding editor to change the layout. The published v1.0.0 package predates motion controller support.
+ProteusVR introduced SteamVR motion controller support in v1.1.0, including default bindings for PS VR2 Sense and eight additional VR controller families. With ProteusVR running, select it in SteamVR's controller binding editor to change the layout. The published v1.0.0 package predates motion controller support.
 
 Physical VR motion controller testing covered **PS VR2 Sense with Sony's official PC driver**. The other eight defaults passed static binding and installed-profile checks and await physical testing. Gamepad testing covered Xbox Elite Series 2, PS4 (DualShock 4) over USB and Bluetooth, and PS5 (DualSense) over USB and Bluetooth. [Custom SDL mapping instructions](build.md#use-a-custom-mapping-with-the-portable-launcher)
 
