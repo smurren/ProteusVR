@@ -114,6 +114,7 @@ namespace ProteusVR
         private long lastSuccess;
         private bool awaitingTransitionSubmit;
         private RigidPose trackingHead;
+        private Vector3f? interactionForward;
         private readonly Action<EVREventType> focusEvent;
         private double nextSample, firstSubmit, lastSubmit, cpuMs, waitMs, pausedSince = -1;
         private bool skipDesktopSwap, stereoDrewThisFrame, closed;
@@ -412,6 +413,8 @@ namespace ProteusVR
             Type celestialBody = typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialBody", true);
             Patch(celestialBody, "Draw", transpiler: randomCalls);
             Patch(celestialBody, "DrawBillboard", prefix: "CentreCelestialBillboardOnEye");
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialSphere", true), "UpdateSunEffects",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedSunDirection"));
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.SeasonTransitionGate", true), "DrawSparks", transpiler: randomCalls);
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Frog", true), "Draw", transpiler: randomCalls);
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Lovebird", true), "DrawTail", transpiler: randomCalls);
@@ -519,6 +522,19 @@ namespace ProteusVR
             }
             if (matches != 2)
                 throw new InvalidOperationException("Unexpected stock cloud and rain distance calculations.");
+        }
+
+        private static IEnumerable<CodeInstruction> UseTrackedSunDirection(IEnumerable<CodeInstruction> instructions)
+        {
+            return ReplaceCall(instructions, AccessTools.Method(typeof(Vector3f), "op_Subtraction",
+                new[] { typeof(Vector3f), typeof(Vector3f) }),
+                AccessTools.Method(typeof(GameVr), "SunViewingDirection"));
+        }
+
+        private static Vector3f SunViewingDirection(Vector3f target, Vector3f position)
+        {
+            return active != null && !active.closed && active.interactionForward.HasValue
+                ? active.interactionForward.Value : target - position;
         }
 
         private static Vector3f CloudToViewer(Vector3f cameraPosition, Vector3f cloudPosition)
@@ -939,6 +955,7 @@ namespace ProteusVR
                         active.UpdateInputFocus();
                     if (originChanged)
                     {
+                        active.interactionForward = null;
                         active.controls.CancelMenuTap();
                         if (active.tracking.Anchored)
                             active.ReportStatus("SteamVR tracking origin changed. To align the island view, look forward and press F3, hold L3 + R3 on gamepad or Sense, or use your SteamVR Recenter binding.");
@@ -1037,6 +1054,8 @@ namespace ProteusVR
         {
             if (active != null)
             {
+                // Consume the previous render's direction for this update only.
+                active.interactionForward = null;
                 active.updates++;
                 active.ProfileEnd(VrPhase.Update, __state);
             }
@@ -1069,6 +1088,7 @@ namespace ProteusVR
             active.ui = null;
             active.menu.Close();
             active.tracking.Reset();
+            active.interactionForward = null;
             active.controls.RequireNeutral();
             active.gameplayBlocked = false;
             active.pausedSince = -1;
@@ -1456,6 +1476,7 @@ namespace ProteusVR
 
         private bool RenderStereo(GameState_RtGame current)
         {
+            interactionForward = null;
             if (failure != null)
                 return true;
             if (profile != null)
@@ -1669,6 +1690,9 @@ namespace ProteusVR
             if (!centre.IsRigid)
                 throw new InvalidOperationException("The game supplied a degenerate camera position or heading.");
 
+            // The next simulation update uses this actual rendered heading, including
+            // the current body yaw and any recenter applied for this pair.
+            interactionForward = ToGame(-centre.Z);
             return centre;
         }
 

@@ -47,6 +47,16 @@ namespace ProteusVR
 
         private static int Run(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--sun-interaction")
+            {
+                using (var game = new GameVr(new ProbeLog("VrSun.log"), 0.5f, desktopTitle: false))
+                {
+                    game.InstallPatches();
+                    TestSunInteraction(game);
+                    Console.WriteLine("Sun interaction regression passed.");
+                }
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "--msaa-gl")
             {
                 TestMultisample();
@@ -145,8 +155,9 @@ namespace ProteusVR
                     game.InstallPatches();
                     herbs.Verify();
                 }
+                TestSunInteraction(game);
                 var methods = Harmony.GetAllPatchedMethods();
-                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 35,
+                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 36,
                     "all runtime patches installed against original game binaries");
                 TestControlHooks(game);
                 TestCanopyDraw(game);
@@ -1147,6 +1158,116 @@ namespace ProteusVR
         private static Vector3f ToGameVector(Vector3 value)
         {
             return new Vector3f(value.X, value.Y, value.Z);
+        }
+
+        private static void TestSunInteraction(GameVr game)
+        {
+            var world = (GameWorld)FormatterServices.GetUninitializedObject(typeof(GameWorld));
+            var player = (PlayerObject)FormatterServices.GetUninitializedObject(typeof(PlayerObject));
+            var renderer = (TerrainRenderer)FormatterServices.GetUninitializedObject(typeof(TerrainRenderer));
+            var camera = new Camera { Position = new Vector3f(2, 3, 4) };
+            camera.Target = camera.Position + Vector3f.UnitX;
+            Type sphereType = typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialSphere", true);
+            Type bodyType = typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialBody", true);
+            Type fogType = typeof(GameWorld).Assembly.GetType("Proteus.World.FogData", true);
+            object sphere = FormatterServices.GetUninitializedObject(sphereType);
+            object sun = FormatterServices.GetUninitializedObject(bodyType);
+            object fog = FormatterServices.GetUninitializedObject(fogType);
+            AccessTools.Field(typeof(GameWorld), "mPlayer").SetValue(world, player);
+            AccessTools.Field(typeof(WorldObject), "mWorld").SetValue(player, world);
+            AccessTools.Field(typeof(GameWorld), "mTxRenderer").SetValue(world, renderer);
+            AccessTools.Field(typeof(TerrainRenderer), "mCamera").SetValue(renderer, camera);
+            AccessTools.Field(typeof(GameWorld), "mCelestialSphere").SetValue(world, sphere);
+            AccessTools.Field(typeof(GameWorld), "mFogData").SetValue(world, fog);
+            AccessTools.Field(sphereType, "mWorld").SetValue(sphere, world);
+            AccessTools.Field(sphereType, "mSun").SetValue(sphere, sun);
+            var season = AccessTools.Field(typeof(GameWorld), "mCurrentSeason");
+            var hour = AccessTools.Field(sphereType, "mCurrentHour");
+            var fogFactor = AccessTools.Field(fogType, "mFogFactor");
+            var sunPosition = AccessTools.Field(bodyType, "mTerrainSpacePos");
+            var glare = AccessTools.Field(typeof(PlayerObject), "mSunGlare");
+            var blindness = AccessTools.Field(typeof(PlayerObject), "mSunBlindness");
+            var update = AccessTools.Method(sphereType, "UpdateSunEffects");
+            var updateGlare = AccessTools.Method(typeof(PlayerObject), "UpdateSunglare");
+            // Exercise stock cue scoring without opening sound files or audio devices.
+            var audio = (Proteus.Audio.Manager)FormatterServices.GetUninitializedObject(typeof(Proteus.Audio.Manager));
+            var angry = (Proteus.Audio.LoopingElement)FormatterServices.GetUninitializedObject(typeof(Proteus.Audio.LoopingElement));
+            var blind = (Proteus.Audio.LoopingElement)FormatterServices.GetUninitializedObject(typeof(Proteus.Audio.LoopingElement));
+            var angrySet = new Proteus.Audio.ElementSet();
+            var blindSet = new Proteus.Audio.ElementSet();
+            AccessTools.Method(typeof(Proteus.Audio.ElementSet), "Add").Invoke(angrySet, new object[] { angry });
+            AccessTools.Method(typeof(Proteus.Audio.ElementSet), "Add").Invoke(blindSet, new object[] { blind });
+            AccessTools.Field(typeof(Proteus.Audio.Manager), "mEnabled").SetValue(audio, true);
+            AccessTools.Field(typeof(Proteus.Audio.Manager), "mElements").SetValue(audio,
+                new Dictionary<string, Proteus.Audio.ElementSet> { { "sun_angry", angrySet }, { "sun_blind", blindSet } });
+            AccessTools.Field(typeof(GameWorld), "mAudioManagers").SetValue(world,
+                new Proteus.Audio.Manager[] { null, audio, null, null });
+            AccessTools.Field(typeof(GameWorld), "mDivineAdministrator").SetValue(world, new DivineAdministrator());
+            var cueScore = AccessTools.Field(typeof(Proteus.Audio.LoopingElement), "mCurrentCueScore");
+            var active = AccessTools.Field(typeof(GameVr), "active");
+            var tracking = (GameTracking)AccessTools.Field(typeof(GameVr), "tracking").GetValue(game);
+            Vector3 sunDirection = Vector3.Normalize(Vector3.UnitY + Vector3.UnitZ);
+            Vector3 back = Vector3.Normalize(Vector3.UnitX - Vector3.UnitY);
+            Vector3 right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, back));
+            var lookingAtSun = new RigidPose(right, Vector3.Cross(back, right), back, Vector3.Zero);
+            season.SetValue(world, 1);
+            hour.SetValue(sphere, 12f);
+            sunPosition.SetValue(sun, ToGameVector(sunDirection));
+            Action<float, string> expect = (value, name) =>
+            {
+                update.Invoke(sphere, new object[] { 0.01f });
+                Require(Math.Abs((float)glare.GetValue(player) - value) < 0.001f, name);
+            };
+            try
+            {
+                active.SetValue(null, game);
+                Require(tracking.TryAnchor(RigidPose.Identity), "sun fixture anchor");
+                expect(0, "unavailable headset uses the stock direction");
+                RigidPose centre = game.TrackWorldHead(lookingAtSun, Vector3.Zero, Vector3f.UnitX);
+                Close(-centre.Z, sunDirection, "sun fixture tracked yaw and pitch");
+                expect(1, "headset looking at the sun produces full glare with stock camera facing away");
+                for (int i = 0; i < 14; i++)
+                    updateGlare.Invoke(player, new object[] { 1f });
+                Require(Math.Abs((float)blindness.GetValue(player) - 14f / 15f) < 0.001f &&
+                    Math.Abs((float)cueScore.GetValue(angry) - 14f / 15f) < 0.001f &&
+                    (float)cueScore.GetValue(blind) == 1f && player.WhiteoutLevel > 0.8f,
+                    "stock blindness, whiteout and both audio cues build while looking at the sun");
+                double offset = 25 * Math.PI / 180;
+                sunPosition.SetValue(sun, ToGameVector(sunDirection * (float)Math.Cos(offset) + Vector3.UnitX * (float)Math.Sin(offset)));
+                expect(0.5f, "original angular glare interpolation");
+                sunPosition.SetValue(sun, ToGameVector(sunDirection));
+                fogFactor.SetValue(fog, 0.4f);
+                expect(0.6f, "original fog scaling");
+                season.SetValue(world, 2);
+                expect(0.18f, "original seasonal glare scaling");
+                hour.SetValue(sphere, 8f);
+                expect(0.09f, "original time-of-day scaling");
+                hour.SetValue(sphere, 0f);
+                expect(0, "no nighttime sun glare");
+                season.SetValue(world, 1);
+                hour.SetValue(sphere, 12f);
+                fogFactor.SetValue(fog, 0f);
+                camera.Target = camera.Position + ToGameVector(sunDirection);
+                game.TrackWorldHead(RigidPose.Identity, Vector3.Zero, Vector3f.UnitX);
+                expect(0, "headset looking away overrides a stock camera facing the sun");
+                cueScore.SetValue(angry, 0f);
+                cueScore.SetValue(blind, 0f);
+                updateGlare.Invoke(player, new object[] { 3f });
+                Require(Math.Abs((float)blindness.GetValue(player) - 11f / 15f) < 0.001f &&
+                    Math.Abs((float)cueScore.GetValue(angry) - 11f / 15f) < 0.001f &&
+                    (float)cueScore.GetValue(blind) == 0f, "stock glare audio decays after looking away");
+                Close(new Vector3(camera.Target.X, camera.Target.Y, camera.Target.Z),
+                    new Vector3(2, 3, 4) + sunDirection, "sun check preserves the original camera");
+                AccessTools.Method(typeof(GameVr), "UpdatePostfix").Invoke(null, new object[] { 0L });
+                expect(1, "an update without a fresh render falls back to stock");
+                active.SetValue(null, null);
+                expect(1, "flat sun response is unchanged");
+            }
+            finally
+            {
+                tracking.Reset();
+                active.SetValue(null, null);
+            }
         }
 
         private static void TestCelestialDraw(GameVr game)
