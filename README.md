@@ -15,9 +15,10 @@ ProteusVR is a free, open-source VR mod for [Proteus](https://store.steampowered
 
 - Fixed environmental interactions that previously ignored headset tracking.
 - Looking at the sun now triggers its original glare and sound effects.
-- Aurora, meteor and spirit guide sounds now respond to where you're looking.
-- Ghost dust and other directional environmental effects now respond to head movement.
-- Tower teleportation now responds to your physical viewing direction.
+- Aurora, meteor and spirit guide sounds, ghost dust and tower teleportation now respond to where you're looking.
+- Fixed scenery, rain clouds and rainfall disappearing when looking around independently of your character.
+- Reduced visual artifacts around the sun, moon, towers and spirit statues.
+- Fixed potential crashes when looking directly at the sun or loading saved postcards.
 
 ## Requirements
 
@@ -104,7 +105,7 @@ ProteusVR uses SteamVR's recommended rendering resolution. Performance will vary
 ## Troubleshooting
 
 - **Game files fail verification:** In Steam, open **Proteus → Properties → Installed Files → Verify integrity of game files**. Ensure that the installed game build is supported.
-- **VR fails to start:** Make sure SteamVR recognizes your headset before launching ProteusVR.
+- **VR fails to start:** Make sure SteamVR recognizes your headset before launching ProteusVR. If initialization keeps failing even after SteamVR detects your headset, try restarting Windows.
 - **Controller issues:** Check your active controller bindings in SteamVR. See the [VR controller guide](docs/motion-input.md) for additional information.
 - **Performance issues:** Try reducing ProteusVR's rendering resolution in SteamVR and relaunching the game.
 

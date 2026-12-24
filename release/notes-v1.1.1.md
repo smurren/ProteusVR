@@ -4,9 +4,10 @@
 
 - Fixed environmental interactions that previously ignored headset tracking.
 - Looking at the sun now triggers its original glare and sound effects.
-- Aurora, meteor and spirit guide sounds now respond to where you're looking.
-- Ghost dust and other directional environmental effects now respond to head movement.
-- Tower teleportation now responds to your physical viewing direction.
+- Aurora, meteor and spirit guide sounds, ghost dust and tower teleportation now respond to where you're looking.
+- Fixed scenery, rain clouds and rainfall disappearing when looking around independently of your character.
+- Reduced visual artifacts around the sun, moon, towers and spirit statues.
+- Fixed potential crashes when looking directly at the sun or loading saved postcards.
 
 ## Controller compatibility
 

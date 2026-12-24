@@ -95,9 +95,23 @@ Equivalent pitch inverts the stock camera's slope calculation and clamps to the 
 
 Audio and visual checks fall back to the stock direction when tracked orientation is unavailable. In active VR, `PlayerObject.DoTowerTeleport` is suspended during tracking or gameplay input interruptions to preserve the original travel latch. Existing recentering and stereo camera state restoration remain in place.
 
+When the player looks directly toward or away from the sun, floating-point rounding can push the dot product of two normalized vectors just outside the valid range for `Acos`. `GameVr.SunAngle` clamps the input to [−1, 1] before the original glare and sound calculations.
+
+### Scenery and weather visibility
+
+The stock active area controls simulation. [TileVisibility](../vr/TileVisibility.cs) computes a separate set of visible tiles once per stereo pair using the tracked head position, horizontal heading and current draw distance. It retains the game's three-tile setback and widens the rear cutoff when either eye can see farther back. The stock draw loop and vegetation catalogue use the same selection. The renderer clears the mask reference after both eyes finish.
+
+The game keeps its weather sprites in a moving square ahead of the character. For drawing, ProteusVR wraps cloud and rain positions into an equivalent square around the avatar and checks depth separately for each eye. Cloud size easing samples cover at the wrapped position. Wind, rainfall simulation, ground impacts and gameplay weather queries continue to use the original positions.
+
+### Texture atlas sampling
+
+In multisampled eye views, [GameVr](../vr/GameVr.cs) insets the top texture edge of tower walls and spirit statue heads to reduce bleeding from adjacent atlas cells. For the sun and moon, it insets all four edges of whichever of the four disc variants the game selects. Both eyes use a common margin based on disc size, eye target dimensions and projection scale. Stars and seasonal flames retain their original sampling.
+
 ### Title, menus and scene transitions
 
 The headset title and menus reuse the stock user interface as a VR panel. Title, island generation, gameplay and return-to-title transitions manage panel placement, render-target allocation and compositor state.
+
+The game can finish generation as soon as spring audio is ready. Loading a postcard immediately starts the saved season, so `GameVr.CheckPostcardAudioReady` keeps the title polling while the audio loader is alive and that season's audio manager is missing. An autumn postcard can start before winter audio finishes loading. New islands retain the original readiness check.
 
 Graphics resources must be released before regeneration or context replacement. Tracking is then established for the next island. A startup deadline bounds a stalled OpenVR initialization.
 

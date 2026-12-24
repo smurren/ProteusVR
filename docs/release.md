@@ -73,7 +73,9 @@ Run these serially. The portable test needs Windows to be able to discover the S
 
 Extract the release ZIP into a fresh writable directory, start SteamVR and launch `ProteusVR.exe` without arguments. Verify first-run preparation, title and gameplay presentation, audio, gamepad controls, recentering, visual quality and normal shutdown. Check that a subsequent launch can reuse the prepared game copy.
 
-For v1.1.1, development headset testing directly confirmed the sun and tower interactions. A directional sky-audio response was observed during simultaneous aurora and meteor activity, and spirit guide behavior appeared correct during a moving encounter. Deterministic [environmental interaction fixtures](../tests/EnvironmentalSmoke.cs) verify the individual directional calculations, including vignette effects and tower latch behavior. Check independent head movement and body-relative locomotion during the release headset check.
+For v1.1.1, headset testing covered environmental interactions, scenery and weather visibility during independent head movement, celestial rendering and overall performance. Testers observed directional audio while aurora and meteor activity overlapped. The final headset session confirmed normal postcard creation, return to title, reload and teleportation at a naturally encountered tower.
+
+Automated checks cover [individual environmental cues and tower behavior](../tests/EnvironmentalSmoke.cs), [tile visibility and sun-angle bounds](../tests/VrSmoke.cs), [cloud and rain rendering](../tests/CloudSmoke.cs) and [seasonal audio readiness](../tests/TitleLifecycleSmoke.cs). Automated game runs also loaded autumn postcards. The physical postcard check covered the normal save and reload sequence.
 
 For v1.1.0, physical motion controller testing covered PS VR2 Sense. The eight additional controller families have default bindings and await physical testing. Keep live results distinct from automated fixture coverage. Minimum hardware requirements and broader SteamVR compatibility remain open. [Compatibility and known issues](../README.md#compatibility-and-known-issues) · [VR controller guide](motion-input.md)
 
