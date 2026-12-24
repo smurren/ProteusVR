@@ -72,6 +72,8 @@ namespace ProteusVR
                     {
                         current = this;
                         session.InstallPatches();
+                        if (width == 32 && outcome == GenerationOutcome.Ready)
+                            CheckPostcardAudioReadiness();
                         ConfigureStockStandIns(fixture);
                         ConfigureRuntime();
                         Game.SDLWindow = Get<IntPtr>(desktop, "window");
@@ -115,6 +117,27 @@ namespace ProteusVR
                         Game.SDLWindow = IntPtr.Zero;
                     }
                 }
+            }
+
+            private static void CheckPostcardAudioReadiness()
+            {
+                var island = Make<GameWorld>();
+                var audio = new Proteus.Audio.Manager[4];
+                audio[0] = Make<Proteus.Audio.Manager>();
+                Set(island, "mAudioManagers", audio);
+                Set(island, "mAudioLoaderThread", Thread.CurrentThread);
+                var check = AccessTools.Method(typeof(GameWorld), "IsFinished");
+                Func<bool> ready = () => (bool)check.Invoke(island, null);
+                Set(island, "mGenerationFinished", true);
+                Require(ready(), "new islands retain stock readiness");
+                var card = Make<PostcardData>();
+                card.Season = 2;
+                Set(island, "mPostcardData", card);
+                Require(!ready(), "spring audio alone cannot start an autumn postcard");
+                audio[2] = Make<Proteus.Audio.Manager>();
+                Require(ready(), "an autumn postcard does not wait for winter audio");
+                Set(island, "mGenerationFinished", false);
+                Require(!ready(), "audio readiness cannot finish generation early");
             }
 
             private void ConfigureStockStandIns(Harmony fixture)

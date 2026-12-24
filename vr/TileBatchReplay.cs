@@ -62,6 +62,7 @@ namespace ProteusVR
         internal bool UsesPacked { get { return packed != null; } }
         internal bool UsesFastBillboards { get { return packed != null && packed.UsesFastBillboards; } }
         internal bool UsesCatalog { get { return catalog != null; } }
+        internal VegetationTileCatalog Catalog { get { return catalog; } }
 
         internal TileBatchReplay(bool usePacked = false, bool fastBillboards = false, bool useCatalog = false)
         {

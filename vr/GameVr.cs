@@ -37,7 +37,10 @@ namespace ProteusVR
         private const float DefaultCanopyPitchStrength = 0.20f;
         private const float DefaultCanopyVirtualCenterStrength = 0f;
         private const float StockTrunkAtlasMargin = 0.01f;
-        private const float MultisampleTrunkAtlasMargin = 0.25f;
+        private const float MultisampleAtlasMargin = 0.25f;
+        private const float StockTowerAtlasMargin = 0.001f;
+        [ThreadStatic] private static bool celestialDiscDraw;
+        private bool towerAtlasPatched;
         private readonly ProbeLog log;
         private readonly float resolutionScale;
         internal const string MsaaVariable = "PROTEUSVR_MSAA";
@@ -59,6 +62,8 @@ namespace ProteusVR
         private readonly TileBatchReplay tileBatches;
         private readonly Harmony harmony = new Harmony(PatchId);
         private readonly GameTracking tracking = new GameTracking();
+        private readonly TileVisibility visibleTiles = new TileVisibility();
+        private Func<float> drawDistance;
         private readonly VrControls controls = new VrControls();
         private uint processId;
         private bool dashboardActive, gameplayBlocked, inputAllowed, resetTurnSmoothing, loading;
@@ -328,6 +333,7 @@ namespace ProteusVR
             Patch(typeof(GameState_RtGame), "Render", prefix: "RenderPrefix");
             Patch(typeof(GameState_RtGame), "Update", prefix: "UpdatePrefix", postfix: "UpdatePostfix");
             Patch(typeof(ProteusGame), "BeginWorldGeneration", prefix: "BeforeWorldGeneration");
+            Patch(typeof(GameWorld), "IsFinished", postfix: "CheckPostcardAudioReady");
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.LuaHelper", true), "InitLua",
                 transpiler: new HarmonyMethod(typeof(GameVr), "LogOriginalLuaFailure"));
             if (!desktopTitle)
@@ -352,8 +358,14 @@ namespace ProteusVR
                     ? new HarmonyMethod(typeof(AdaptiveCanopy), "HoistBasis")
                     : new HarmonyMethod(typeof(TreeCanopyFacing), "UseClumpFacing"));
             if (msaaSamples != 0)
+            {
                 Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.PgTrunkData", true), "Draw",
                     transpiler: new HarmonyMethod(typeof(GameVr), "InsetMultisampleTrunkAtlas"));
+                Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.SimpleBB", true), "Draw",
+                    arguments: new[] { typeof(Wuwei.Core.ColorF), typeof(System.Drawing.Rectangle), typeof(Wuwei.Filing.TextureHandle),
+                        typeof(Vector3f), typeof(float), typeof(float), typeof(Vector3f), typeof(Vector3f) },
+                    transpiler: new HarmonyMethod(typeof(GameVr), "InsetMultisampleSpiritHeadTop"));
+            }
             var herb = typeof(GameWorld).Assembly.GetType("Proteus.World.Herb", true);
             var herbRight = new HarmonyMethod(typeof(GameVr), "UseHerbRight");
             Patch(herb, "Draw", prefix: "BeginHerbDraw", transpiler: herbRight, finalizer: "EndHerbDraw");
@@ -366,6 +378,8 @@ namespace ProteusVR
                     transpiler: new HarmonyMethod(typeof(VegetationReplay), "CaptureBlitter"),
                     arguments: new[] { typeof(long), typeof(Vector3f[]), typeof(Vector2f[]), typeof(Wuwei.Core.ColorF[]) });
             }
+            Patch(typeof(RealtimeObjectManager), "Render",
+                transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedTileVisibility"));
             if (tileBatches != null)
             {
                 if (tileBatches.UsesCatalog)
@@ -403,6 +417,10 @@ namespace ProteusVR
                 transpiler: new HarmonyMethod(typeof(GameVr), "WidenHorizon"));
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.FogData", true), "Render", postfix: "AfterFogSetup");
             Type cloudLayer = typeof(GameWorld).Assembly.GetType("Proteus.World.CloudLayer", true);
+            var cloudCover = new HarmonyMethod(typeof(GameVr), "UseLocalSpriteCover");
+            Patch(cloudLayer, "UpdateClouds", transpiler: cloudCover);
+            Patch(cloudLayer, "CheckAndReposition", transpiler: cloudCover);
+            Patch(cloudLayer, "WithinDrawRadius", postfix: "CheckWeatherDepth");
             Patch(cloudLayer, "Render", transpiler: new HarmonyMethod(typeof(GameVr), "UseAvatarCloudDistance"),
                 prefix: profile == null ? null : "DrawPassPrefix", postfix: profile == null ? null : "CloudPassPostfix");
             Patch(cloudLayer, "DrawStenciledHoles",
@@ -412,8 +430,11 @@ namespace ProteusVR
             var randomCalls = new HarmonyMethod(typeof(RenderRandom), "ReplaceCalls");
             Patch(typeof(GameState_RtGame), "DrawBlackout", transpiler: randomCalls);
             Type celestialBody = typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialBody", true);
-            Patch(celestialBody, "Draw", transpiler: randomCalls);
-            Patch(celestialBody, "DrawBillboard", prefix: "CentreCelestialBillboardOnEye");
+            Patch(celestialBody, "Draw", transpiler: randomCalls,
+                prefix: msaaSamples != 0 ? "BeginCelestialDraw" : null,
+                finalizer: msaaSamples != 0 ? "EndCelestialDraw" : null);
+            Patch(celestialBody, "DrawBillboard", prefix: "CentreCelestialBillboardOnEye",
+                transpiler: msaaSamples != 0 ? new HarmonyMethod(typeof(GameVr), "InsetMultisampleCelestialDisc") : null);
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.CelestialSphere", true), "UpdateSunEffects",
                 transpiler: new HarmonyMethod(typeof(GameVr), "UseTrackedSunDirection"));
             Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Aurora", true), "DoAudioCues",
@@ -507,6 +528,44 @@ namespace ProteusVR
             log.Write("Harmony patched {0}.{1}", owner.FullName, method);
         }
 
+        private static IEnumerable<CodeInstruction> UseTrackedTileVisibility(IEnumerable<CodeInstruction> instructions)
+        {
+            // Only the original Render loop reads through this hook. The catalogue
+            // uses the same spans directly and the right eye replays that selection.
+            return ReplaceCall(instructions, typeof(bool[,]).GetMethod("Get"),
+                AccessTools.Method(typeof(GameVr), "TileVisible"));
+        }
+
+        internal static TileVisibility VisibilityFor(bool[,] mask)
+        {
+            return active != null && active.eye >= 0 && active.visibleTiles.SimulationMask == mask
+                ? active.visibleTiles : null;
+        }
+
+        private static bool TileVisible(bool[,] mask, int x, int y)
+        {
+            TileVisibility view = VisibilityFor(mask);
+            return view == null ? mask[x, y] : view.Contains(x, y);
+        }
+
+        private void PrepareVisibleTiles(RealtimeObjectManager manager, Vector3 head, Vector3 forward,
+            RigidPose leftEye, RigidPose rightEye)
+        {
+            if (manager == null)
+                return;
+            if (drawDistance == null)
+            {
+                // Bind the non-public settings getter once, but read the live
+                // distance each pair, including changes made in the menu.
+                object settings = AccessTools.PropertyGetter(typeof(ProteusGame), "Settings").Invoke(ProteusGame.ProteusInstance, null);
+                drawDistance = (Func<float>)Delegate.CreateDelegate(typeof(Func<float>), settings,
+                    AccessTools.Method(settings.GetType(), "GetDrawDist"));
+            }
+            visibleTiles.Prepare(VegetationTileCatalog.ActiveMask(manager), head, forward,
+                (int)drawDistance(), leftEye, optics[0], rightEye, optics[1],
+                tileBatches == null ? null : tileBatches.Catalog);
+        }
+
         private static IEnumerable<CodeInstruction> WidenHorizon(IEnumerable<CodeInstruction> instructions)
         {
             return ReplaceCall(instructions, AccessTools.Method(typeof(Camera), "CalcAspectRatio"),
@@ -519,28 +578,96 @@ namespace ProteusVR
                 AccessTools.Method(typeof(GameGl), "SDL_GL_GetDrawableSize"));
         }
 
-        private static IEnumerable<CodeInstruction> UseAvatarCloudDistance(IEnumerable<CodeInstruction> instructions)
+        // Stock keeps the sprite pool in a 20-unit square ten units ahead of
+        // the body. Use the equivalent periodic positions around the avatar
+        // for drawing and cloud size easing only. Leave the simulated drops,
+        // ground hits, wind, weather queries and random sequence alone.
+        private static Vector3f LocalWeatherPosition(Vector3f position, Vector3f avatar)
+        {
+            float x = position.X - avatar.X, y = position.Y - avatar.Y;
+            if (x > 10f) position.X -= 20f;
+            else if (x < -10f) position.X += 20f;
+            if (y > 10f) position.Y -= 20f;
+            else if (y < -10f) position.Y += 20f;
+            return position;
+        }
+
+        private static Vector3f WeatherDrawPosition(Vector3f position)
+        {
+            return active != null && active.eye >= 0 ? LocalWeatherPosition(position, active.cloudEyeOrigin) : position;
+        }
+
+        private static void CheckWeatherDepth(Vector3f __0, ref bool __result)
+        {
+            if (!__result || active == null || active.eye < 0) return;
+            // Reject only quads wholly behind this eye. The largest sprite
+            // is 2 by 2, so even its far corner is within sqrt(2) units.
+            RigidPose view = active.inverseEye;
+            float z = view.X.Z * __0.X + view.Y.Z * __0.Y + view.Z.Z * __0.Z + view.Position.Z;
+            __result = z <= 1.5f;
+        }
+
+        private static Vector3f WeatherEasePosition(Vector3f position, GameWorld world)
+        {
+            return active != null && !active.closed ? LocalWeatherPosition(position, world.Player.Position) : position;
+        }
+
+        private static IEnumerable<CodeInstruction> UseLocalSpriteCover(IEnumerable<CodeInstruction> instructions, MethodBase original)
+        {
+            // These two calls feed only Sprite.UpdateSpriteEaseSize. In
+            // particular, never redirect CloudCoverAtPos globally.
+            var cover = AccessTools.Method(original.DeclaringType, "CloudCoverAtPos");
+            int matches = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                if (instruction.Calls(cover))
+                {
+                    yield return new CodeInstruction(OpCodes.Ldarg_0);
+                    yield return new CodeInstruction(OpCodes.Ldfld, AccessTools.Field(original.DeclaringType, "mWorld"));
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameVr), "WeatherEasePosition"));
+                    matches++;
+                }
+                yield return instruction;
+            }
+            if (matches != 1) throw new InvalidOperationException("Unexpected cloud sprite cover check.");
+        }
+
+        private static IEnumerable<CodeInstruction> UseAvatarCloudDistance(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
             var subtract = AccessTools.Method(typeof(Vector3f), "op_Subtraction",
                 new[] { typeof(Vector3f), typeof(Vector3f) });
             var replacement = AccessTools.Method(typeof(GameVr), "CloudToViewer");
-            int matches = 0;
+            var position = AccessTools.PropertyGetter(AccessTools.Inner(original.DeclaringType, "Sprite"), "Position");
+            int matches = 0, positions = 0;
             foreach (CodeInstruction instruction in instructions)
             {
                 // The first vector delta feeds the stratus quads. The second feeds rain.
                 if (instruction.Calls(subtract) && ++matches == 1)
                     instruction.operand = replacement;
                 yield return instruction;
+                if (instruction.Calls(position))
+                {
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameVr), "WeatherDrawPosition"));
+                    positions++;
+                }
             }
-            if (matches != 2)
+            if (matches != 2 || positions != 2)
                 throw new InvalidOperationException("Unexpected stock cloud and rain distance calculations.");
         }
 
         private static IEnumerable<CodeInstruction> UseTrackedSunDirection(IEnumerable<CodeInstruction> instructions)
         {
-            return ReplaceCall(instructions, AccessTools.Method(typeof(Vector3f), "op_Subtraction",
+            var tracked = ReplaceCall(instructions, AccessTools.Method(typeof(Vector3f), "op_Subtraction",
                 new[] { typeof(Vector3f), typeof(Vector3f) }),
                 AccessTools.Method(typeof(GameVr), "SunViewingDirection"));
+            return ReplaceCall(tracked, AccessTools.Method(typeof(Math), "Acos"),
+                AccessTools.Method(typeof(GameVr), "SunAngle"));
+        }
+
+        internal static double SunAngle(double cosine)
+        {
+            // Normalized float vectors can still produce a dot just outside the unit interval.
+            return Math.Acos(Math.Max(-1.0, Math.Min(1.0, cosine)));
         }
 
         private static Vector3f SunViewingDirection(Vector3f target, Vector3f position)
@@ -635,19 +762,25 @@ namespace ProteusVR
             MethodBase original)
         {
             var rightAxis = AccessTools.Field(original.DeclaringType, "CAM_RIGHT");
+            var position = AccessTools.Field(original.DeclaringType, "mPos");
             var replacement = AccessTools.Method(typeof(GameVr), "CloudRight");
-            int matches = 0;
+            int matches = 0, positions = 0;
             foreach (CodeInstruction instruction in instructions)
             {
                 // Sprite.Draw reads CAM_RIGHT separately in the cloud and rain branches.
                 yield return instruction;
+                if (instruction.LoadsField(position))
+                {
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameVr), "WeatherDrawPosition"));
+                    positions++;
+                }
                 if (instruction.LoadsField(rightAxis) && ++matches == 1)
                 {
                     yield return new CodeInstruction(OpCodes.Ldarg_2);
                     yield return new CodeInstruction(OpCodes.Call, replacement);
                 }
             }
-            if (matches != 2)
+            if (matches != 2 || positions != 1)
                 throw new InvalidOperationException("Unexpected stock cloud and rain billboard axes.");
         }
 
@@ -722,9 +855,131 @@ namespace ProteusVR
 
         private static float TrunkAtlasMargin()
         {
-            return active != null && active.eye >= 0 && active.graphics.Samples > 0
-                ? MultisampleTrunkAtlasMargin
-                : StockTrunkAtlasMargin;
+            return MultisampledEye() ? MultisampleAtlasMargin : StockTrunkAtlasMargin;
+        }
+
+        private static bool MultisampledEye()
+        {
+            return active != null && active.eye >= 0 && active.graphics != null && active.graphics.Samples > 0;
+        }
+
+        private static IEnumerable<CodeInstruction> InsetMultisampleTowerTop(IEnumerable<CodeInstruction> instructions)
+        {
+            // Broch.DrawWall defines the left, right, top and bottom margins in that order.
+            // Only the upper boundary can expose the preceding wall's opaque base.
+            int matches = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                if (instruction.opcode == OpCodes.Ldc_R4 && (float)instruction.operand == StockTowerAtlasMargin && ++matches == 3)
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = AccessTools.Method(typeof(GameVr), "TowerTopMargin");
+                }
+                yield return instruction;
+            }
+            if (matches != 4) throw new InvalidOperationException("Unexpected stock tower atlas margins.");
+        }
+
+        private static float TowerTopMargin()
+        {
+            return MultisampledEye() ? MultisampleAtlasMargin : StockTowerAtlasMargin;
+        }
+
+        private void InstallTowerAtlasPatch()
+        {
+            if (towerAtlasPatched || msaaSamples == 0 || EngineGame.Instance == null || EngineGame.Instance.ModLookup == null)
+                return;
+            // Harmony can initialize Broch while patching. Its static initializer loads
+            // tower.png through the stock game's asset lookup, available during generation.
+            Patch(typeof(GameWorld).Assembly.GetType("Proteus.World.Broch", true), "DrawWall",
+                transpiler: new HarmonyMethod(typeof(GameVr), "InsetMultisampleTowerTop"));
+            towerAtlasPatched = true;
+        }
+
+        private static void BeginCelestialDraw(int ___mType, out bool __state)
+        {
+            __state = celestialDiscDraw;
+            celestialDiscDraw = ___mType == 0 || ___mType == 1; // Sol and Luna.
+        }
+
+        private static void EndCelestialDraw(bool __state) { celestialDiscDraw = __state; }
+
+        private static IEnumerable<CodeInstruction> InsetMultisampleCelestialDisc(IEnumerable<CodeInstruction> instructions)
+        {
+            // DrawBillboard reads the four UV limits from DrawPrepare's source
+            // rectangle (local 0). Inset in atlas space before corner assignment.
+            var rectangle = typeof(System.Drawing.Rectangle);
+            var left = AccessTools.PropertyGetter(rectangle, "Left");
+            var right = AccessTools.PropertyGetter(rectangle, "Right");
+            var top = AccessTools.PropertyGetter(rectangle, "Top");
+            var bottom = AccessTools.PropertyGetter(rectangle, "Bottom");
+            int edge = 0, edges = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                yield return instruction;
+                if (edge != 0)
+                {
+                    if (instruction.opcode != OpCodes.Conv_R4 || (edges & edge) != 0)
+                        throw new InvalidOperationException("Unexpected celestial UV conversion.");
+                    yield return new CodeInstruction(OpCodes.Ldloc_0);
+                    yield return new CodeInstruction(OpCodes.Ldarg_S, (byte)4); // DrawBillboard size
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameVr), "CelestialDiscMargin"));
+                    yield return new CodeInstruction(edge == 1 || edge == 2 ? OpCodes.Add : OpCodes.Sub);
+                    edges |= edge;
+                }
+                edge = instruction.Calls(left) ? 1 : instruction.Calls(top) ? 2 :
+                    instruction.Calls(right) ? 4 : instruction.Calls(bottom) ? 8 : 0;
+            }
+            if (edges != 15) throw new InvalidOperationException("Unexpected celestial disc UV bounds.");
+        }
+
+        private static float CelestialDiscMargin(System.Drawing.Rectangle frame, float size)
+        {
+            // ShuffleSprites chooses any of the four discs. Stars share this
+            // row, while the summer flames use a different row.
+            if (!celestialDiscDraw || frame.Y != 96 || frame.Width != 32 || frame.Height != 32 ||
+                frame.X < 0 || frame.X > 96 || frame.X % 32 != 0 || !MultisampledEye())
+                return 0f;
+
+            // Keep the guard near half a projected pixel at unit sky radius.
+            // A fixed fraction of a texel expands large silhouettes visibly.
+            // Use the smaller projection scale for a common stereo margin.
+            float[] left = active.optics[0], right = active.optics[1];
+            if (left == null || right == null) return 1f / 32f;
+            float scale = Math.Min(active.graphics.Width * Math.Min(left[0], right[0]),
+                active.graphics.Height * Math.Min(left[5], right[5]));
+            return Math.Min(0.375f, 32f / (size * scale));
+        }
+
+        private static IEnumerable<CodeInstruction> InsetMultisampleSpiritHeadTop(IEnumerable<CodeInstruction> instructions)
+        {
+            var top = AccessTools.PropertyGetter(typeof(System.Drawing.Rectangle), "Top");
+            bool convert = false;
+            int matches = 0;
+            foreach (CodeInstruction instruction in instructions)
+            {
+                yield return instruction;
+                if (convert)
+                {
+                    if (instruction.opcode != OpCodes.Conv_R4) throw new InvalidOperationException("Unexpected stock rectangle UV conversion.");
+                    yield return new CodeInstruction(OpCodes.Ldarg_1);
+                    yield return new CodeInstruction(OpCodes.Ldarg_2);
+                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(GameVr), "SpiritHeadTop"));
+                    matches++;
+                }
+                convert = instruction.Calls(top);
+            }
+            if (matches != 1) throw new InvalidOperationException("Unexpected stock rectangle top UV.");
+        }
+
+        private static float SpiritHeadTop(float top, System.Drawing.Rectangle frame, Wuwei.Filing.TextureHandle texture)
+        {
+            // The seven head variants occupy two columns of 16x16 cells in memorials.png.
+            if (frame.Width == 16 && frame.Height == 16 && (frame.X == 64 || frame.X == 80) &&
+                frame.Y >= 0 && frame.Y <= 96 && frame.Y % 16 == 0 && MultisampledEye() &&
+                string.Equals(texture.filename, "resources/bitmaps/memorials.png", StringComparison.OrdinalIgnoreCase))
+                return top + MultisampleAtlasMargin;
+            return top;
         }
 
         private static bool SharedCrownBasis(WorldObject tree, Vector3f facing, bool bottomAnchor,
@@ -843,10 +1098,24 @@ namespace ProteusVR
             return error.Message;
         }
 
+        private static void CheckPostcardAudioReady(GameWorld __instance, ref bool __result,
+            Proteus.Audio.Manager[] ___mAudioManagers, Thread ___mAudioLoaderThread)
+        {
+            // The generation worker waits for spring, but PostGeneration immediately
+            // starts the saved season. Keep the title polling while that slot loads.
+            PostcardData card = __instance.PostcardData;
+            if (!__result || card == null || ___mAudioLoaderThread == null || !___mAudioLoaderThread.IsAlive)
+                return;
+            int season = card.Season;
+            if ((uint)season < (uint)___mAudioManagers.Length && Volatile.Read(ref ___mAudioManagers[season]) == null)
+                __result = false;
+        }
+
         private static void BeforeWorldGeneration(GameWorld __0)
         {
             if (active == null || active.closed)
                 return;
+            active.InstallTowerAtlasPatch();
             active.titleState = null;
             active.loading = true;
             active.controls.RequireNeutral();
@@ -1697,6 +1966,7 @@ namespace ProteusVR
                 camDir.SetValue(player, ToGame(cpuForward));
                 ahead.SetValue(player, ToGame(horizontalForward));
                 right.SetValue(player, ToGame(horizontalRight));
+                PrepareVisibleTiles(world.ObjectManager, centre.Position, horizontalForward, leftEye, rightEye);
 
                 // The stock mode switch owns a matrix and attribute stack level. Close it
                 // before saving state and give each stock draw one matching level to pop.
@@ -1724,6 +1994,7 @@ namespace ProteusVR
             {
                 sampleSky = false;
                 eye = -1;
+                visibleTiles.Clear();
                 RenderRandom.Current = null;
                 if (vegetation != null)
                     vegetation.EndPair();

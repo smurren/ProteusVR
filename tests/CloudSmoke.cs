@@ -61,6 +61,29 @@ namespace ProteusVR
                 MatchCloud(reference[0], flat[0], "VR on-axis flat reference");
                 MatchCloud(reference[1], flat[1], "rain at the same camera pose");
 
+                var wrapped = new CloudScene(position, cloudCentre + new Vector3(20, -20, 0), cloudTint);
+                eye.SetValue(game, -1);
+                wrapped.Draw(standing, 0);
+                for (int e = 0; e < 2; e++)
+                {
+                    eye.SetValue(game, e);
+                    var local = wrapped.Draw(standing);
+                    MatchCloud(local[0], reference[0], "periodic cloud position and shrink for each eye");
+                    MatchCloud(local[1], reference[1], "periodic rain position for each eye");
+                }
+                FieldInfo view = AccessTools.Field(typeof(GameVr), "inverseEye");
+                object savedView = view.GetValue(game);
+                try
+                {
+                    view.SetValue(game, RigidPose.Identity);
+                    wrapped.Draw(standing); // The cloud centre is 1.5 units behind the eye.
+                    view.SetValue(game, new RigidPose(Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, 2f * Vector3.UnitZ));
+                    wrapped.Draw(standing, 0);
+                }
+                finally { view.SetValue(game, savedView); }
+                eye.SetValue(game, -1);
+                wrapped.Draw(standing, 0);
+
                 foreach (var scenario in scenarios)
                 {
                     RigidPose tracked = tracking.HeadInWorld(scenario.Item2, avatarEye, scenario.Item3);

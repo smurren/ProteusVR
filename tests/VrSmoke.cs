@@ -138,6 +138,7 @@ namespace ProteusVR
                 TestNativeInterop();
                 TestLuaDiagnostic(log);
                 TestGameTracking();
+                TestTileVisibility();
                 TestGamepadControls();
                 TestMotionInput(log);
                 TestRandom();
@@ -159,10 +160,11 @@ namespace ProteusVR
                 TestSunInteraction(game);
                 TestEnvironmentalInteractions(game);
                 var methods = Harmony.GetAllPatchedMethods();
-                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 42,
+                Require(methods.Count(method => Harmony.GetPatchInfo(method).Owners.Contains("ProteusVR.InGameOpenVr")) == 47,
                     "all runtime patches installed against original game binaries");
                 TestControlHooks(game);
                 TestCanopyDraw(game);
+                TestSunAngle();
                 TestCelestialDraw(game);
                 TestCloudDraw(game);
                 AccessTools.Field(typeof(GameVr), "active").SetValue(null, game);
@@ -532,6 +534,50 @@ namespace ProteusVR
             public override void Draw() { Trace.Add(Index); }
         }
 
+        private static void TestTileVisibility()
+        {
+            var mask = new bool[96, 96];
+            var view = new TileVisibility();
+            var head = new Vector3(47.5f, 49.5f, 2.5f);
+            var left = new float[16];
+            var right = new float[16];
+            left[0] = right[0] = 0.72f;
+            left[5] = right[5] = 0.75f;
+            left[8] = -0.32f;
+            right[8] = 0.32f;
+            foreach (Vector3 forward in new[] { Vector3.UnitX, -Vector3.UnitY, -Vector3.UnitX,
+                Vector3.UnitY, Vector3.Normalize(Vector3.UnitX + Vector3.UnitY) })
+            {
+                Vector3 side = Vector3.Cross(forward, Vector3.UnitZ);
+                var a = new RigidPose(side, Vector3.UnitZ, -forward, head - side * 0.006f);
+                var b = new RigidPose(side, Vector3.UnitZ, -forward, head + side * 0.006f);
+                view.Prepare(mask, head, forward, 40, a, left, b, right);
+                int count = 0;
+                for (int x = 0; x < 96; x++)
+                for (int y = 0; y < 96; y++)
+                {
+                    Vector3 delta = new Vector3(x, y, head.Z) - head + 3f * forward;
+                    bool expected = Math.Abs(delta.X) <= 40 && Math.Abs(delta.Y) <= 40 && Vector3.Dot(delta, forward) >= 0;
+                    if (expected) count++;
+                    Require(expected == view.Contains(x, y) && !mask[x, y], "tracked half-plane leaves update mask intact");
+                }
+                Require(count == view.Count, "render workload counts selected tiles");
+            }
+
+            // A tilted right eye can see behind the horizontal cutoff. Either
+            // eye must expand the common selection, regardless of draw order.
+            var level = new RigidPose(-Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitX, head);
+            var up = new RigidPose(-Vector3.UnitY, -Vector3.UnitX, -Vector3.UnitZ, head);
+            view.Prepare(mask, head, Vector3.UnitX, 40, level, left, up, right);
+            Require(view.Contains(42, 49), "right eye expands tile selection");
+            view.Prepare(mask, head, Vector3.UnitX, 40, up, left, level, right);
+            Require(view.Contains(42, 49), "left eye expands tile selection");
+            view.Prepare(mask, head, Vector3.UnitX, 40, level, left, level, right);
+            Require(!view.Contains(42, 49), "level view immediately restores directional rejection");
+            view.Clear();
+            Require(view.SimulationMask == null, "pair releases simulation mask");
+        }
+
         private static void TestTileBatchReplay()
         {
             using (var game = new GameVr(new ProbeLog("VrTileBatchReplay.log"), 0.5f, reuseTileBatches: true))
@@ -573,6 +619,20 @@ namespace ProteusVR
                 var critters = AccessTools.Field(typeof(RealtimeObjectManager), "mCritterGroupList");
                 critters.SetValue(manager, Activator.CreateInstance(critters.FieldType));
                 var render = AccessTools.Method(typeof(RealtimeObjectManager), "Render");
+                var mask = VegetationTileCatalog.ActiveMask(manager);
+                var view = (TileVisibility)AccessTools.Field(typeof(GameVr), "visibleTiles").GetValue(game);
+                var head = new Vector3(4, 0, 0);
+                var pose = new RigidPose(-Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitX, head);
+                var projection = new float[16];
+                projection[0] = projection[5] = 1f;
+                view.Prepare(mask, head, Vector3.UnitX, 40, pose, projection, pose, projection);
+                AccessTools.Field(typeof(GameVr), "active").SetValue(null, game);
+                AccessTools.Field(typeof(GameVr), "eye").SetValue(game, 0);
+                render.Invoke(manager, new object[] { world });
+                Require(trace.SequenceEqual(new[] { 2 }) && mask[0, 0], "original draw loop respects tracked visibility");
+                AccessTools.Field(typeof(GameVr), "eye").SetValue(game, -1);
+                view.Clear();
+                trace.Clear();
                 try
                 {
                     replay.BeginEye(0);
@@ -1270,6 +1330,15 @@ namespace ProteusVR
                 tracking.Reset();
                 active.SetValue(null, null);
             }
+        }
+
+        private static void TestSunAngle()
+        {
+            const double overshoot = 1.0000000478349325;
+            Require(GameVr.SunAngle(overshoot) == 0 && GameVr.SunAngle(-overshoot) == Math.PI,
+                "sun angle tolerates normalized dot product overshoot in both directions");
+            foreach (double cosine in new[] { -1.0, -0.9, 0.0, 0.82, 0.966, 0.99999995829181465, 1.0 })
+                Require(GameVr.SunAngle(cosine) == Math.Acos(cosine), "in-range sun angle matches stock");
         }
 
         private static void TestCelestialDraw(GameVr game)

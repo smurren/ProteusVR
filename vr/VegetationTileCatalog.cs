@@ -13,7 +13,7 @@ namespace ProteusVR
         internal const string EnvironmentVariable = "PROTEUSVR_VEGETATION_TILE_CATALOG";
         private static readonly Func<GameWorld, RealtimeObjectManager> ObjectManager =
             TileBatchReplay.ReadField<GameWorld, RealtimeObjectManager>(AccessTools.Field(typeof(GameWorld), "mObjectManager"));
-        private static readonly Func<RealtimeObjectManager, bool[,]> ActiveMask =
+        internal static readonly Func<RealtimeObjectManager, bool[,]> ActiveMask =
             TileBatchReplay.ReadField<RealtimeObjectManager, bool[,]>(AccessTools.Field(typeof(RealtimeObjectManager), "mActiveArea"));
         private static readonly Func<RealtimeObjectManager, int> ActiveCount =
             TileBatchReplay.ReadField<RealtimeObjectManager, int>(AccessTools.Field(typeof(RealtimeObjectManager), "mActiveAreaCount"));
@@ -42,6 +42,8 @@ namespace ProteusVR
 
         internal int Builds { get; private set; }
         internal int Passes { get; private set; }
+        internal float MinHeight { get; private set; }
+        internal float MaxHeight { get; private set; }
 
         internal static void Invalidate()
         {
@@ -52,6 +54,7 @@ namespace ProteusVR
         {
             world = null;
             mask = null;
+            MinHeight = MaxHeight = 0f;
             tiles.Clear();
             herbs.Clear();
         }
@@ -76,6 +79,8 @@ namespace ProteusVR
                 if (major == null && minor.Count == 0)
                     continue;
 
+                MinHeight = Math.Min(MinHeight, tile.MinHeight);
+                MaxHeight = Math.Max(MaxHeight, tile.MaxHeight);
                 var entry = new TileDraw { Tile = tile, X = x, Y = y, HerbStart = herbs.Count };
                 if (major != null)
                 {
@@ -115,11 +120,12 @@ namespace ProteusVR
             if (world != current || mask != ActiveMask(manager) || builtRevision != Volatile.Read(ref revision))
                 return false;
 
-            activeCount = ActiveCount(manager);
+            TileVisibility view = GameVr.VisibilityFor(mask);
+            activeCount = view == null ? ActiveCount(manager) : view.Count;
             for (int i = 0; i < tiles.Count; i++)
             {
                 TileDraw tile = tiles[i];
-                if (mask[tile.X, tile.Y])
+                if (view == null ? mask[tile.X, tile.Y] : view.Contains(tile.X, tile.Y))
                     replay.DrawCatalogTile(tile.Tile, tile.Stock, tile.Tree, herbs, tile.HerbStart, tile.HerbEnd);
             }
             Passes++;
